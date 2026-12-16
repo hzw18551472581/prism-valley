@@ -1,0 +1,17 @@
+{
+  "name": "prism-valley",
+  "version": "0.1.0",
+  "description": "《视界几何》Prism Valley — Native H5 modular optical-illusion 3D puzzle game with parametric synthesis & multi-miniprogram packaging",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/build.mjs --dev && python3 -m http.server 8770 --bind 127.0.0.1 --directory dist/h5",
+    "build": "node scripts/build.mjs",
+    "verify": "node scripts/verify-puzzles.mjs"
+  },
+  "dependencies": {
+    "three": "^0.169.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}

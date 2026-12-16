@@ -1,0 +1,8 @@
+{
+  "appid": "touristappid",
+  "projectname": "prism-valley-douyin",
+  "setting": {
+    "es6": false,
+    "minified": true
+  }
+}

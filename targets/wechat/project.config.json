@@ -1,0 +1,12 @@
+{
+  "appid": "touristappid",
+  "projectname": "prism-valley",
+  "compileType": "game",
+  "libVersion": "latest",
+  "setting": {
+    "es6": false,
+    "minified": true,
+    "urlCheck": false,
+    "uglifyFileName": false
+  }
+}
