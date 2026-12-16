@@ -80,7 +80,9 @@ export function drawSkyBackground(ctx, width, height, stylePreset, yaw, timeMs) 
 }
 
 export function drawHudOverlay(ctx, state) {
-  const { width, height, safeTop, safeBottom, world, stylePreset, camView, tapRipple, demoActive, maxMoves, parMoves, earnedStars } = state;
+  const { width, height, safeTop, safeBottom, world, stylePreset, camView, tapRipple, demoActive, maxMoves, parMoves, earnedStars, levelIdx, totalLevels } = state;
+  const hasPrev = (levelIdx || 0) > 0;
+  const hasNext = (levelIdx || 0) < (totalLevels || 1) - 1;
   ctx.clearRect(0, 0, width, height);
   const hitZones = [];
   const isDark = Boolean(stylePreset && stylePreset.stars);
@@ -167,6 +169,32 @@ export function drawHudOverlay(ctx, state) {
   ctx.font = '700 14.5px -apple-system, "PingFang SC", sans-serif';
   ctx.fillText(`第 ${world.level.id} 关 · ${world.level.name}`, titleCenterX, pillY + 17);
 
+  // 紧凑关卡左右切换箭头（位于标题胶囊左侧，方便多关直切试玩）
+  if (totalLevels > 1) {
+    const navY = pillY + pillH + 10;
+    const navH = 26;
+    const navW = 28;
+    if (hasPrev) {
+      roundRect(ctx, sidePad, navY, navW, navH, 13);
+      ctx.fillStyle = pillFill; ctx.fill();
+      ctx.strokeStyle = pillStroke; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = inkMain;
+      ctx.font = '700 14px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText('‹', sidePad + navW / 2, navY + navH / 2 + 0.5);
+      hitZones.push({ id: 'prev_level', x: sidePad, y: navY, w: navW, h: navH });
+    }
+    if (hasNext) {
+      const nx = width - sidePad - navW;
+      roundRect(ctx, nx, navY, navW, navH, 13);
+      ctx.fillStyle = pillFill; ctx.fill();
+      ctx.strokeStyle = pillStroke; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = inkMain;
+      ctx.font = '700 14px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText('›', nx + navW / 2, navY + navH / 2 + 0.5);
+      hitZones.push({ id: 'next_level', x: nx, y: navY, w: navW, h: navH });
+    }
+  }
+
   const deg = Math.round(((((world.viewIdx || 0) * 90 + 45) % 360) + 360) % 360);
   const curStars = world.moves <= parMoves + 1 ? '★★★' : (world.moves <= parMoves + 3 ? '★★☆' : '★☆☆');
   const styleTag = (stylePreset && stylePreset.name) || '晨曦莫兰迪';
@@ -183,7 +211,8 @@ export function drawHudOverlay(ctx, state) {
   if (world.level.tip && !world.won) {
     ctx.font = '600 11.5px -apple-system, "PingFang SC", sans-serif';
     const textW = ctx.measureText(world.level.tip).width;
-    const tipW = Math.min(width - 28, Math.max(160, textW + 30));
+    const maxTipW = totalLevels > 1 ? (width - 96) : (width - 28);
+    const tipW = Math.min(maxTipW, Math.max(150, textW + 26));
     const tipH = 26;
     const tipX = (width - tipW) / 2;
     const tipY = pillY + pillH + 10;
@@ -299,16 +328,38 @@ export function drawHudOverlay(ctx, state) {
     ctx.font = '600 12px -apple-system, "PingFang SC", sans-serif';
     ctx.fillText(`操作 ${world.moves}/${maxMoves} 步（3★ ≤ ${parMoves + 1} 步）`, width / 2, cy + 109);
 
-    const btnW = Math.min(180, cw - 48), btnH = 40;
-    const btnX = (width - btnW) / 2;
+    const btnH = 40;
     const btnY = cy + 126;
-    roundRect(ctx, btnX, btnY, btnW, btnH, 20);
-    ctx.fillStyle = '#3a3238';
-    ctx.fill();
-    ctx.fillStyle = '#fff9f2';
-    ctx.font = '700 13.5px -apple-system, "PingFang SC", sans-serif';
-    ctx.fillText('再玩一次', width / 2, btnY + btnH / 2 + 0.5);
-    hitZones.push({ id: 'reset', x: btnX, y: btnY, w: btnW, h: btnH });
+    if (hasNext) {
+      const gap = 12;
+      const btnW = Math.floor((cw - 44 - gap) / 2);
+      const b1X = cx + 22;
+      const b2X = b1X + btnW + gap;
+      roundRect(ctx, b1X, btnY, btnW, btnH, 20);
+      ctx.fillStyle = isDark ? 'rgba(255,255,255,0.14)' : '#efe6dc';
+      ctx.fill();
+      ctx.fillStyle = inkMain;
+      ctx.font = '700 13.5px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText('再玩一次', b1X + btnW / 2, btnY + btnH / 2 + 0.5);
+      hitZones.push({ id: 'reset', x: b1X, y: btnY, w: btnW, h: btnH });
+
+      roundRect(ctx, b2X, btnY, btnW, btnH, 20);
+      ctx.fillStyle = '#3a3238';
+      ctx.fill();
+      ctx.fillStyle = '#fff9f2';
+      ctx.fillText('下一关 →', b2X + btnW / 2, btnY + btnH / 2 + 0.5);
+      hitZones.push({ id: 'next_level', x: b2X, y: btnY, w: btnW, h: btnH });
+    } else {
+      const btnW = Math.min(180, cw - 48);
+      const btnX = (width - btnW) / 2;
+      roundRect(ctx, btnX, btnY, btnW, btnH, 20);
+      ctx.fillStyle = '#3a3238';
+      ctx.fill();
+      ctx.fillStyle = '#fff9f2';
+      ctx.font = '700 13.5px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText('再玩一次', width / 2, btnY + btnH / 2 + 0.5);
+      hitZones.push({ id: 'reset', x: btnX, y: btnY, w: btnW, h: btnH });
+    }
   }
 
   return hitZones;

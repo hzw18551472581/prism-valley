@@ -9,6 +9,7 @@ import { drawSkyBackground, drawHudOverlay } from './ui/hud.js';
 import { CHAPTER_1 } from './data/chapters/ch1.js';
 
 const STORAGE_STYLE_KEY = 'pv4_style_v1';
+const STORAGE_STARS_KEY = 'pv4_stars_v1';
 
 export function startGame(canvasElement) {
   const platform = createPlatform(canvasElement);
@@ -27,7 +28,11 @@ export function startGame(canvasElement) {
   }
 
   let styleIdx = Math.max(0, STYLE_ORDER.indexOf(params.style || platform.getStorage(STORAGE_STYLE_KEY, 'dawn')));
-  let currentLevel = CHAPTER_1.levels[0];
+  const allLevels = CHAPTER_1.levels;
+  const starsMap = platform.getStorage(STORAGE_STARS_KEY, {}) || {};
+  let levelIdx = 0;
+  if (params.level >= 1 && params.level <= allLevels.length) levelIdx = params.level - 1;
+  let currentLevel = allLevels[levelIdx];
   let world = null;
   let hitZones = [];
 
@@ -65,11 +70,12 @@ export function startGame(canvasElement) {
     demo.wait = 0.25;
   }
 
-  function loadLevel(lv) {
+  function loadLevelByIdx(idx, applyLaunchView) {
+    levelIdx = Math.max(0, Math.min(allLevels.length - 1, idx));
     stopDemo();
-    currentLevel = lv;
-    world = geoEng.createWorld(lv);
-    if (params.view >= 0 && params.view <= 3) {
+    currentLevel = allLevels[levelIdx];
+    world = geoEng.createWorld(currentLevel);
+    if (applyLaunchView && params.view >= 0 && params.view <= 3) {
       geoEng.setCameraOrthoCode(world, params.view);
       world.yaw = world.targetYaw;
       world.pitch = world.targetPitch;
@@ -153,8 +159,12 @@ export function startGame(canvasElement) {
         platform.setStorage(STORAGE_STYLE_KEY, STYLE_ORDER[styleIdx]);
         sound.playSwitch();
       } else if (hz.id === 'reset') {
-        loadLevel(currentLevel);
+        loadLevelByIdx(levelIdx, false);
         sound.playRotate(false);
+      } else if (hz.id === 'prev_level') {
+        if (levelIdx > 0) { loadLevelByIdx(levelIdx - 1, false); sound.playSwitch(); }
+      } else if (hz.id === 'next_level') {
+        if (levelIdx < allLevels.length - 1) { loadLevelByIdx(levelIdx + 1, false); sound.playSwitch(); }
       } else if (hz.id === 'toggle_overview') {
         camView.overview = !camView.overview;
         sound.playRotate(false);
@@ -325,7 +335,7 @@ export function startGame(canvasElement) {
     setUserZoom(camView.userZoom + (ev.deltaY < 0 ? 0.14 : -0.14));
   });
 
-  loadLevel(currentLevel);
+  loadLevelByIdx(levelIdx, true);
 
   let lastTs = 0;
   function frame(now) {
@@ -351,6 +361,10 @@ export function startGame(canvasElement) {
         camView.targetPanX = 0;
         camView.targetPanY = 0;
         world.earnedStars = world.moves <= getParMoves() + 1 ? 3 : (world.moves <= getParMoves() + 3 ? 2 : 1);
+        if ((starsMap[currentLevel.id] || 0) < world.earnedStars) {
+          starsMap[currentLevel.id] = world.earnedStars;
+          platform.setStorage(STORAGE_STARS_KEY, starsMap);
+        }
         sound.playWin();
         platform.vibrateShort('medium');
       }
@@ -382,7 +396,9 @@ export function startGame(canvasElement) {
       demoActive: demo.active,
       parMoves: getParMoves(),
       maxMoves: getMaxMoves(),
-      earnedStars: world.earnedStars || 3
+      earnedStars: world.earnedStars || 3,
+      levelIdx,
+      totalLevels: allLevels.length
     });
 
     session.render(world, { styleId, camView }, s.width, s.height, s.dpr, now);

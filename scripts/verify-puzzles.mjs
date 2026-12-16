@@ -27,7 +27,7 @@ for (const ch of chapters) {
       for (let p = s.min; p <= s.max; p++) arr.push({ id: s.id, axis: s.axis, pos: p });
       return arr;
     });
-    const pvDomains = pivots.map((p) => [0, 1, 2, 3].map((r) => ({ id: p.id, pv: p, rot: r })));
+    const pvDomains = pivots.map((p) => (p.toggleRots && p.toggleRots.length ? p.toggleRots : [0, 1, 2, 3]).map((r) => ({ id: p.id, pv: p, rot: r })));
     const combos = (lists) => lists.reduce((acc, cur) => acc.flatMap((a) => cur.map((b) => [...a, b])), [[]]);
 
     const overlaps = [];
@@ -76,8 +76,11 @@ for (const ch of chapters) {
     if (lv.blocks.some((b) => b.role === 'switch')) {
       assertBlocked('no switch', (c) => { c.blocks.forEach((b) => { if (b.role === 'switch') { delete b.role; delete b.switchGroup; } }); });
     }
-    if (lv.blocks.some((b) => b.role === 'portal')) {
-      assertBlocked('no portal', (c) => { c.blocks.forEach((b) => { if (b.role === 'portal') { delete b.role; delete b.portalId; } }); });
+    const portalIds = [...new Set(lv.blocks.filter((b) => b.role === 'portal' && b.portalId).map((b) => b.portalId))];
+    for (const pid of portalIds) {
+      assertBlocked(`no portal ${pid}`, (c) => {
+        c.blocks.forEach((b) => { if (b.portalId === pid) { delete b.role; delete b.portalId; } });
+      });
     }
     for (let v = 0; v < 4; v++) {
       assertBlocked(`fixed view ${v}`, (c) => { c.cameraMode = 'fixed'; c.initView = v; c.initYaw = v * Math.PI / 2 + Math.PI / 4; });
