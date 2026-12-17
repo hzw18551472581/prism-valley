@@ -83,7 +83,7 @@ export function drawHudOverlay(ctx, state) {
   const { width, height, safeTop, safeBottom, world, stylePreset, camView, tapRipple, demoActive, maxMoves, parMoves, earnedStars, levelIdx, totalLevels, hasMirrorFlip } = state;
   const hasPrev = (levelIdx || 0) > 0;
   const hasNext = (levelIdx || 0) < (totalLevels || 1) - 1;
-  const isUnderWater = (world.targetPitch !== undefined ? world.targetPitch : world.pitch) < 0;
+  const isUnderWater = Math.cos(world.targetPitch !== undefined ? world.targetPitch : world.pitch) < 0;
   ctx.clearRect(0, 0, width, height);
   const hitZones = [];
   const isDark = Boolean(stylePreset && stylePreset.stars);

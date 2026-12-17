@@ -7,6 +7,7 @@
 // ============================================================================
 function createGeoEngine() {
   var ISO_PITCH = Math.atan(Math.SQRT1_2); // 35.264° 标准正交等轴仰角
+  var FLIP_PITCH = ISO_PITCH - Math.PI;   // -144.736° 纯垂直 180° 翻转水镜仰角（零侧倾、水下正立变水上！）
 
   var SIGHT_DIRS = [
     { x:  1, y: 1, z:  1 }, // view 0 (yaw=45°)
@@ -827,7 +828,8 @@ function createGeoEngine() {
     if (delta !== 0) {
       var baseSnapped = Math.round((world.yaw - Math.PI / 4) / (Math.PI / 2));
       world.targetYaw = (baseSnapped + delta) * (Math.PI / 2) + Math.PI / 4;
-      world.targetPitch = (world.targetPitch < 0 && world.level && world.level.mirrorWaterY !== undefined) ? -ISO_PITCH : ISO_PITCH;
+      var curTP = world.targetPitch !== undefined ? world.targetPitch : ISO_PITCH;
+      world.targetPitch = (Math.cos(curTP) < 0 && world.level && world.level.mirrorWaterY !== undefined) ? FLIP_PITCH : ISO_PITCH;
     }
     world.illusionPairs = findIllusionSeams(world);
     return true;
@@ -1005,11 +1007,25 @@ function createGeoEngine() {
     } else {
       world.yaw = world.targetYaw;
     }
-    var pitchDiff = world.targetPitch - world.pitch;
-    if (Math.abs(pitchDiff) > 0.002) {
-      world.pitch += pitchDiff * Math.min(1, dt * 10);
+    if (world.pitchTween && world.pitchTween.active) {
+      world.pitchTween.t += dt / Math.max(0.15, world.pitchTween.dur || 0.68);
+      if (world.pitchTween.t >= 1) {
+        world.pitch = world.pitchTween.to;
+        world.targetPitch = world.pitchTween.to;
+        world.pitchTween.active = false;
+      } else {
+        var uP = world.pitchTween.t;
+        // 丝滑 S 型五次缓动 (smootherstep): 起步极轻柔、中段如丝滑过水面、落点零回弹抖动
+        var easeP = uP * uP * uP * (uP * (uP * 6 - 15) + 10);
+        world.pitch = world.pitchTween.from + (world.pitchTween.to - world.pitchTween.from) * easeP;
+      }
     } else {
-      world.pitch = world.targetPitch;
+      var pitchDiff = world.targetPitch - world.pitch;
+      if (Math.abs(pitchDiff) > 0.0015) {
+        world.pitch += pitchDiff * Math.min(1, dt * 11);
+      } else {
+        world.pitch = world.targetPitch;
+      }
     }
 
     for (var i = 0; i < world.blocks.length; i++) {
@@ -1259,6 +1275,7 @@ function createGeoEngine() {
 
   // 将相机目标设置为 9 种正交编码之一（0..3: 等轴, 4: 正顶视+90°, 5..8: 正侧视0°）
   function setCameraOrthoCode(world, code) {
+    if (world.pitchTween) world.pitchTween.active = false;
     if (code >= 0 && code <= 3) {
       world.viewIdx = code;
       world.targetYaw = code * (Math.PI / 2) + Math.PI / 4;
@@ -1470,6 +1487,7 @@ function createGeoEngine() {
 
   return {
     ISO_PITCH: ISO_PITCH,
+    FLIP_PITCH: FLIP_PITCH,
     SIGHT_DIRS: SIGHT_DIRS,
     getFaceSurfacePos: getFaceSurfacePos,
     createWorld: createWorld,
@@ -1506,7 +1524,7 @@ function createGeoEngine() {
 const geoEngine = createGeoEngine();
 export default geoEngine;
 export const {
-  ISO_PITCH, ORTHO_VIEWS, SIGHT_DIRS,
+  ISO_PITCH, FLIP_PITCH, ORTHO_VIEWS, SIGHT_DIRS,
   createWorld, updateWorld, commandWalkTo, rotateView, setCameraOrthoCode,
   toggleSlider, setSliderVisualPos, snapSliderPos, getSliderById,
   rotatePivot, triggerPlayerJump, solveFromWorld,

@@ -53,6 +53,18 @@ export function startGame(canvasElement) {
   const pinch = { active: false, startDist: 1, startZoom: 1, startMidX: 0, startMidY: 0, startPanX: 0, startPanY: 0 };
   let lastPlayerFace = 'top';
 
+  function isWorldFlipped(w) {
+    if (!w) return false;
+    const p = w.targetPitch !== undefined ? w.targetPitch : w.pitch;
+    return Math.cos(p) < 0;
+  }
+
+  function animatePitchTo(w, targetP, dur = 0.72) {
+    if (!w) return;
+    w.targetPitch = targetP;
+    w.pitchTween = { active: true, from: w.pitch, to: targetP, t: 0, dur };
+  }
+
   function hasMirrorFlip(lv) {
     if (!lv) return false;
     return lv.mirrorWaterY !== undefined || lv.cameraMode === 'full360' || (lv.blocks || []).some((b) => b.walkFace === 'bottom');
@@ -117,6 +129,7 @@ export function startGame(canvasElement) {
   function stepDemo(dt) {
     if (!demo.active || !world || world.won) return;
     if (world.walkSeg) return;
+    if (world.pitchTween && world.pitchTween.active) return;
     if (Math.abs(world.targetYaw - world.yaw) > 0.04) return;
     demo.wait -= dt;
     if (demo.wait > 0) return;
@@ -177,18 +190,18 @@ export function startGame(canvasElement) {
         sound.playRotate(false);
       } else if (hz.id === 'rot_left') {
         stopDemo();
-        const isFlipped = (world.targetPitch !== undefined ? world.targetPitch : world.pitch) < 0;
-        geoEng.rotateView(world, isFlipped ? 1 : -1);
+        const flipped = isWorldFlipped(world);
+        geoEng.rotateView(world, flipped ? 1 : -1);
         sound.playRotate(false);
       } else if (hz.id === 'rot_right') {
         stopDemo();
-        const isFlipped = (world.targetPitch !== undefined ? world.targetPitch : world.pitch) < 0;
-        geoEng.rotateView(world, isFlipped ? -1 : 1);
+        const flipped = isWorldFlipped(world);
+        geoEng.rotateView(world, flipped ? -1 : 1);
         sound.playRotate(false);
       } else if (hz.id === 'flip_pitch') {
         stopDemo();
-        const curT = world.targetPitch !== undefined ? world.targetPitch : world.pitch;
-        world.targetPitch = curT >= 0 ? -geoEng.ISO_PITCH : geoEng.ISO_PITCH;
+        const wantP = isWorldFlipped(world) ? geoEng.ISO_PITCH : geoEng.FLIP_PITCH;
+        animatePitchTo(world, wantP, 0.72);
         geoEng.rotateView(world, 0);
         sound.playRotate(true);
         platform.vibrateShort('light');
@@ -243,6 +256,7 @@ export function startGame(canvasElement) {
     drag.startYaw = world.yaw;
     drag.startPitch = world.pitch;
     drag.moved = false;
+    if (world.pitchTween) world.pitchTween.active = false;
   });
 
   platform.onPointerMove((pt) => {
@@ -271,11 +285,14 @@ export function startGame(canvasElement) {
       return;
     }
 
-    const dragSign = drag.startPitch < 0 ? -1 : 1;
+    const dragSign = Math.cos(drag.startPitch) < 0 ? -1 : 1;
     world.yaw = drag.startYaw + dx * 0.0085 * dragSign;
     world.targetYaw = world.yaw;
     if (hasMirrorFlip(currentLevel)) {
-      world.pitch = Math.max(-1.15, Math.min(1.15, drag.startPitch + dy * 0.0085 * dragSign));
+      // 纯垂直经线拖动：上拖平滑穿过水盘翻至水下正立（FLIP_PITCH），下拖平滑翻回上界（ISO_PITCH）
+      const minP = geoEng.FLIP_PITCH - 0.18;
+      const maxP = geoEng.ISO_PITCH + 0.18;
+      world.pitch = Math.max(minP, Math.min(maxP, drag.startPitch + dy * 0.0095));
       world.targetPitch = world.pitch;
     }
   });
@@ -302,7 +319,10 @@ export function startGame(canvasElement) {
         world.viewIdx = ((snapped % 4) + 4) % 4;
         world.targetYaw = snapped * (Math.PI / 2) + Math.PI / 4;
         if (hasMirrorFlip(currentLevel)) {
-          world.targetPitch = world.pitch < 0 ? -geoEng.ISO_PITCH : geoEng.ISO_PITCH;
+          const midP = (geoEng.ISO_PITCH + geoEng.FLIP_PITCH) * 0.5;
+          const snapP = world.pitch < midP ? geoEng.FLIP_PITCH : geoEng.ISO_PITCH;
+          const remain = Math.abs(snapP - world.pitch);
+          animatePitchTo(world, snapP, Math.max(0.24, Math.min(0.55, remain * 0.32)));
         }
         geoEng.rotateView(world, 0);
         sound.playRotate(false);
@@ -381,7 +401,7 @@ export function startGame(canvasElement) {
         while (dYaw < -Math.PI) dYaw += Math.PI * 2;
         world.viewIdx = wantView;
         world.targetYaw = world.yaw + dYaw;
-        world.targetPitch = geoEng.ISO_PITCH;
+        animatePitchTo(world, geoEng.ISO_PITCH, 0.65);
         camView.overview = false;
         camView.userZoom = 1.0;
         camView.targetPanX = 0;
@@ -396,12 +416,12 @@ export function startGame(canvasElement) {
       }
     });
 
-    // 当小巫师经传送门潜入水下倒影面或重返上界时，相机自动丝滑上下翻转跟随！
+    // 当小巫师经传送门潜入水下倒影面或重返上界时，相机以丝滑五次缓动纯垂直 180° 翻转跟随！
     const curFace = world.playerFace || 'top';
     if (curFace !== lastPlayerFace) {
       lastPlayerFace = curFace;
       if (hasMirrorFlip(currentLevel) && !world.won) {
-        world.targetPitch = curFace === 'bottom' ? -geoEng.ISO_PITCH : geoEng.ISO_PITCH;
+        animatePitchTo(world, curFace === 'bottom' ? geoEng.FLIP_PITCH : geoEng.ISO_PITCH, 0.72);
       }
     }
 
