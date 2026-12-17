@@ -1072,7 +1072,7 @@ function createGeoEngine() {
       var sb = getFaceSurfacePos(b2, world);
       var isStairMove = Math.abs(sb.y - sa.y) > 0.25 && !seg.isPortal && !seg.isIllusion && !seg.isMobius;
       var isMobArc = Boolean(a.mobiusU !== null && a.mobiusU !== undefined && b2.mobiusU !== null && b2.mobiusU !== undefined && !seg.isPortal);
-      var segSpeed = seg.isPortal ? 2.35 : (isMobArc ? 2.75 : (isStairMove ? 2.65 : 3.15));
+      var segSpeed = seg.isPortal ? 2.55 : (isMobArc ? 3.05 : (isStairMove ? 3.10 : 3.65));
       seg.t += dt * segSpeed;
 
       if (seg.t >= 1) {

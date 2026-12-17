@@ -1663,55 +1663,85 @@ function createV4SceneKit() {
       return geo;
     }
 
-    // 3D 柔性波浪厚围巾丝带（正确外法线绕序 + 双面渲染，完美还原渲染图飘逸红围巾尾！）
+    // 3D 实时动态波浪厚围巾丝带（带每帧行波顶点动画 + 转弯甩尾 + 奔跑迎风平展！）
+    var SCARF_PROF = [
+      [-0.50,  0.44], [ 0.50,  0.44],
+      [ 0.58,  0.00], [ 0.50, -0.44],
+      [-0.50, -0.44], [-0.58,  0.00]
+    ];
     function createFlowingScarfRibbon(segs) {
-      var N = segs || 24;
-      var prof = [
-        [-0.50,  0.42], [ 0.50,  0.42],
-        [ 0.56,  0.00], [ 0.50, -0.42],
-        [-0.50, -0.42], [-0.56,  0.00]
-      ];
-      var P = prof.length;
-      var positions = [], uvs = [], indices = [];
+      var N = segs || 22;
+      var P = SCARF_PROF.length;
+      var positions = new Float32Array(((N + 1) * P + 1) * 3);
+      var uvs = new Float32Array(((N + 1) * P + 1) * 2);
+      var indices = [];
       for (var i = 0; i <= N; i++) {
         var t = i / N;
-        // 向左后方水平舒展飘扬的 S 型大波浪红围巾尾（严格对齐参考图微风水平拂动姿态！）
-        var cx = -t * 0.12 + Math.sin(t * Math.PI * 1.45) * 0.085;
-        var cy = 0.02 * t + Math.sin(t * Math.PI * 1.65) * 0.062;
-        var cz = -t * 0.68;
-        var w = 0.120 + 0.088 * Math.pow(t, 0.85);
-        var h = 0.036 * (1 - 0.15 * t);
-        var roll = -0.32 + Math.sin(t * Math.PI * 1.1) * 0.36;
-        var cr = Math.cos(roll), sr = Math.sin(roll);
         for (var j = 0; j < P; j++) {
-          var lx = prof[j][0] * w;
-          var ly = prof[j][1] * h;
-          var rx = lx * cr - ly * sr;
-          var ry = lx * sr + ly * cr;
-          positions.push(cx + rx, cy + ry, cz);
-          uvs.push(t, j / P);
+          var vIdx = i * P + j;
+          uvs[vIdx * 2] = t;
+          uvs[vIdx * 2 + 1] = j / P;
         }
       }
+      var tipIdx = (N + 1) * P;
+      uvs[tipIdx * 2] = 1; uvs[tipIdx * 2 + 1] = 0.5;
       for (var i2 = 0; i2 < N; i2++) {
         for (var j2 = 0; j2 < P; j2++) {
           var jN = (j2 + 1) % P;
           var a = i2 * P + j2, b = (i2 + 1) * P + j2, c = (i2 + 1) * P + jN, d = i2 * P + jN;
-          // 正确外向绕序！
           indices.push(a, b, c, a, c, d);
         }
       }
       var endBase = N * P;
-      var tipIdx = positions.length / 3;
-      positions.push(-0.24 + Math.sin(Math.PI * 1.35) * 0.095, -0.04 + Math.sin(Math.PI * 1.65) * 0.055, -0.648);
-      uvs.push(1, 0.5);
       for (var k = 0; k < P; k++) indices.push(tipIdx, endBase + ((k + 1) % P), endBase + k);
 
       var geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       geo.setIndex(indices);
-      geo.computeVertexNormals();
+      geo.userData.scarfSegs = N;
+      updateFlowingScarfRibbon(geo, 0, 0, 0);
       return geo;
+    }
+
+    function updateFlowingScarfRibbon(geo, wavePhase, runBlend, turnWhip) {
+      var N = geo.userData.scarfSegs || 22;
+      var P = SCARF_PROF.length;
+      var posArr = geo.attributes.position.array;
+      var len = 0.86 + 0.16 * runBlend;
+      var ampY = 0.055 + 0.075 * runBlend;
+      var ampX = 0.075 + 0.095 * runBlend;
+      var lastCx = 0, lastCy = 0, lastCz = 0;
+      for (var i = 0; i <= N; i++) {
+        var t = i / N;
+        var env = Math.pow(t, 1.15);
+        var wave1 = Math.sin(t * 5.6 - wavePhase);
+        var wave2 = Math.cos(t * 4.2 - wavePhase * 0.85);
+        var cx = -t * (0.14 * (1 - 0.55 * runBlend)) + wave1 * ampX * env + (turnWhip || 0) * env * 0.36;
+        var cy = (0.04 * runBlend - 0.06 * (1 - runBlend)) * t + wave2 * ampY * env;
+        var cz = -t * len;
+        var w = 0.145 + 0.115 * Math.pow(t, 0.80);
+        var h = 0.042 * (1 - 0.18 * t);
+        var roll = -0.26 + wave1 * (0.34 + 0.28 * runBlend) * env;
+        var cr = Math.cos(roll), sr = Math.sin(roll);
+        for (var j = 0; j < P; j++) {
+          var lx = SCARF_PROF[j][0] * w;
+          var ly = SCARF_PROF[j][1] * h;
+          var rx = lx * cr - ly * sr;
+          var ry = lx * sr + ly * cr;
+          var idx3 = (i * P + j) * 3;
+          posArr[idx3] = cx + rx;
+          posArr[idx3 + 1] = cy + ry;
+          posArr[idx3 + 2] = cz;
+        }
+        lastCx = cx; lastCy = cy; lastCz = cz;
+      }
+      var tip3 = ((N + 1) * P) * 3;
+      posArr[tip3] = lastCx;
+      posArr[tip3 + 1] = lastCy;
+      posArr[tip3 + 2] = lastCz - 0.03;
+      geo.attributes.position.needsUpdate = true;
+      geo.computeVertexNormals();
     }
 
     function createWizard() {
@@ -1721,189 +1751,230 @@ function createV4SceneKit() {
       var yawRig = new THREE.Group();
       normalRig.add(yawRig);
       var bodyGrp = new THREE.Group();
-      bodyGrp.scale.setScalar(1.06);
+      bodyGrp.scale.setScalar(1.22);
       yawRig.add(bodyGrp);
 
-      // 柔和 OC 渐变软黏土材质（无粗糙颗粒，纯净丝滑！）
+      // 高识别度 OC 软黏土瓷釉材质（明快钴蓝帽 + 鲜明樱桃红围巾 + 奶白金边斗篷 + 鹅黄大绒球！）
       var texHatGrad = makeTexture(128, function (ctx, s) {
         var g = ctx.createLinearGradient(0, s, 0, 0);
-        g.addColorStop(0.0, '#4f80de');
-        g.addColorStop(0.55, '#6498f2');
-        g.addColorStop(1.0, '#7eb2fc');
+        g.addColorStop(0.0, '#3a6ed8');
+        g.addColorStop(0.50, '#558ef2');
+        g.addColorStop(1.0, '#7eb4ff');
         ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
       });
       var texScarfGrad = makeTexture(128, function (ctx, s) {
         var g = ctx.createLinearGradient(0, 0, s, 0);
-        g.addColorStop(0.0, '#cc323e');
-        g.addColorStop(0.55, '#e24852');
-        g.addColorStop(1.0, '#f4646c');
+        g.addColorStop(0.0, '#c82636');
+        g.addColorStop(0.55, '#e83e4c');
+        g.addColorStop(1.0, '#ff626a');
         ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
       });
       var texRobeGrad = makeTexture(128, function (ctx, s) {
         var g = ctx.createLinearGradient(0, s, 0, 0);
-        g.addColorStop(0.0, '#eee7e4');
-        g.addColorStop(0.45, '#f7f4f1');
+        g.addColorStop(0.0, '#ece4df');
+        g.addColorStop(0.14, '#f8f4f0');
         g.addColorStop(1.0, '#ffffff');
         ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
       });
 
-      var bootMat = new THREE.MeshStandardMaterial({ color: srgbCol(0x5b392e), roughness: 0.78, metalness: 0.0 });
-      var robeMat = new THREE.MeshStandardMaterial({ map: texRobeGrad, roughness: 0.80, metalness: 0.0, side: THREE.DoubleSide });
-      var robeInnerMat = new THREE.MeshStandardMaterial({ color: srgbCol(0xd4c8c6), roughness: 0.90, side: THREE.BackSide });
-      var skinMat = new THREE.MeshStandardMaterial({ color: srgbCol(0xf6be96), roughness: 0.70, metalness: 0.0 });
-      var blushMat = new THREE.MeshStandardMaterial({ color: srgbCol(0xf4948a), roughness: 0.76, transparent: true, opacity: 0.65 });
-      var scarfMat = new THREE.MeshStandardMaterial({ map: texScarfGrad, roughness: 0.74, metalness: 0.0, side: THREE.DoubleSide });
-      var scarfCollarMat = new THREE.MeshStandardMaterial({ color: srgbCol(0xd43842), roughness: 0.74, metalness: 0.0 });
-      var hatMat = new THREE.MeshStandardMaterial({ map: texHatGrad, roughness: 0.72, metalness: 0.0, side: THREE.DoubleSide });
-      var bandMat = new THREE.MeshStandardMaterial({ color: srgbCol(0xf7d652), roughness: 0.58, metalness: 0.04 });
-      var pomMat = new THREE.MeshStandardMaterial({ color: srgbCol(0xfce260), emissive: srgbCol(0xf0b220), emissiveIntensity: 0.14, roughness: 0.72 });
+      var bootMat = enhanceOCMaterial(new THREE.MeshStandardMaterial({ color: srgbCol(0x4b2e24), roughness: 0.68, metalness: 0.04 }), 'clay');
+      var robeMat = enhanceOCMaterial(new THREE.MeshStandardMaterial({ map: texRobeGrad, roughness: 0.66, metalness: 0.02, side: THREE.DoubleSide }), 'clay');
+      var robeInnerMat = new THREE.MeshStandardMaterial({ color: srgbCol(0xd4c4c2), roughness: 0.88, side: THREE.BackSide });
+      var skinMat = enhanceOCMaterial(new THREE.MeshStandardMaterial({ color: srgbCol(0xf9c49c), roughness: 0.62, metalness: 0.0 }), 'clay');
+      var blushMat = new THREE.MeshStandardMaterial({ color: srgbCol(0xf68a84), roughness: 0.72, transparent: true, opacity: 0.74 });
+      var scarfMat = enhanceOCMaterial(new THREE.MeshStandardMaterial({ map: texScarfGrad, roughness: 0.62, metalness: 0.02, side: THREE.DoubleSide }), 'clay');
+      var scarfCollarMat = enhanceOCMaterial(new THREE.MeshStandardMaterial({ color: srgbCol(0xd62e3c), roughness: 0.64, metalness: 0.02 }), 'clay');
+      var hatMat = enhanceOCMaterial(new THREE.MeshStandardMaterial({ map: texHatGrad, roughness: 0.58, metalness: 0.03, side: THREE.DoubleSide }), 'clay');
+      var bandMat = enhanceOCMaterial(new THREE.MeshStandardMaterial({ color: srgbCol(0xfbe054), emissive: srgbCol(0xf0b824), emissiveIntensity: 0.16, roughness: 0.42, metalness: 0.18 }), 'metal');
+      var pomMat = enhanceOCMaterial(new THREE.MeshStandardMaterial({ color: srgbCol(0xffe666), emissive: srgbCol(0xf5b828), emissiveIntensity: 0.24, roughness: 0.55 }), 'clay');
 
-      // 1. 圆润巧克力棕短靴（双脚清晰露出白斗篷下方，精确落脚 y = 0.000！）
+      // 1. 圆润巧克力棕短靴（双脚间距与鞋头更饱满清晰，奔跑迈步一目了然！）
       var legs = [];
-      [-0.082, 0.082].forEach(function (bx) {
-        var lp = new THREE.Group(); lp.position.set(bx, 0.215, 0);
-        var calf = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.054, 0.18, 18), bootMat);
+      [-0.088, 0.088].forEach(function (bx) {
+        var lp = new THREE.Group(); lp.position.set(bx, 0.225, 0);
+        var calf = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.19, 18), bootMat);
         calf.position.y = -0.095; calf.castShadow = true; lp.add(calf);
-        var toe = new THREE.Mesh(new THREE.SphereGeometry(0.058, 16, 12), bootMat);
-        toe.scale.set(0.98, 0.68, 1.44); toe.position.set(0, -0.175, 0.034); toe.castShadow = true; lp.add(toe);
+        var toe = new THREE.Mesh(new THREE.SphereGeometry(0.064, 16, 12), bootMat);
+        toe.scale.set(1.0, 0.70, 1.48); toe.position.set(0, -0.180, 0.038); toe.castShadow = true; lp.add(toe);
         bodyGrp.add(lp); legs.push(lp);
       });
 
-      // 2. 饱满瓷白 A 字钟形斗篷长袍（下摆齐平 y=0.175，清晰露出可爱小棕靴！）
+      // 2. 饱满瓷白 A 字钟形斗篷长袍 + 精致细金滚边（清晰露出灵动小棕靴！）
       var robePts = [
-        new THREE.Vector2(0.005, 0.180),
-        new THREE.Vector2(0.245, 0.174),
-        new THREE.Vector2(0.290, 0.190),
-        new THREE.Vector2(0.298, 0.220),
-        new THREE.Vector2(0.275, 0.290),
-        new THREE.Vector2(0.232, 0.385),
-        new THREE.Vector2(0.185, 0.475),
-        new THREE.Vector2(0.142, 0.555),
-        new THREE.Vector2(0.115, 0.575)
+        new THREE.Vector2(0.005, 0.190),
+        new THREE.Vector2(0.255, 0.184),
+        new THREE.Vector2(0.305, 0.200),
+        new THREE.Vector2(0.312, 0.232),
+        new THREE.Vector2(0.286, 0.300),
+        new THREE.Vector2(0.238, 0.395),
+        new THREE.Vector2(0.188, 0.482),
+        new THREE.Vector2(0.145, 0.560),
+        new THREE.Vector2(0.118, 0.580)
       ];
       var robe = new THREE.Mesh(new THREE.LatheGeometry(robePts, 36), robeMat);
       robe.castShadow = true; robe.receiveShadow = true; bodyGrp.add(robe);
       var robeInner = new THREE.Mesh(new THREE.LatheGeometry(robePts.slice(1), 28), robeInnerMat);
       robeInner.scale.set(0.97, 0.99, 0.97); bodyGrp.add(robeInner);
+      var robeTrim = new THREE.Mesh(new THREE.TorusGeometry(0.302, 0.015, 8, 32), bandMat);
+      robeTrim.rotation.x = Math.PI / 2; robeTrim.position.y = 0.202; bodyGrp.add(robeTrim);
 
-      // 3. 宽大软萌钟形白袖 + 圆润蜜桃色小手（自然外张露出轮廓，完美复刻参考图右侧小袖与小手！）
+      // 3. 宽大软萌钟形白袖 + 圆润蜜桃色小手（摆臂幅度大，灵动活泼！）
       var arms = [];
       [-1, 1].forEach(function (side) {
-        var ap = new THREE.Group(); ap.position.set(side * 0.152, 0.495, 0.015);
-        ap.rotation.z = side * 0.58; ap.rotation.x = 0.06;
+        var ap = new THREE.Group(); ap.position.set(side * 0.162, 0.502, 0.015);
+        ap.rotation.z = side * 0.56; ap.rotation.x = 0.08;
         var slvPts = [
-          new THREE.Vector2(0.056, 0.015),
-          new THREE.Vector2(0.074, -0.055),
-          new THREE.Vector2(0.095, -0.145),
-          new THREE.Vector2(0.106, -0.210),
-          new THREE.Vector2(0.092, -0.226),
-          new THREE.Vector2(0.050, -0.215)
+          new THREE.Vector2(0.058, 0.015),
+          new THREE.Vector2(0.078, -0.058),
+          new THREE.Vector2(0.102, -0.150),
+          new THREE.Vector2(0.114, -0.215),
+          new THREE.Vector2(0.098, -0.232),
+          new THREE.Vector2(0.052, -0.220)
         ];
         var slv = new THREE.Mesh(new THREE.LatheGeometry(slvPts, 20), robeMat);
         slv.castShadow = true; slv.receiveShadow = true; ap.add(slv);
-        var hand = new THREE.Mesh(new THREE.SphereGeometry(0.062, 16, 12), skinMat);
-        hand.scale.set(1.0, 1.08, 0.95);
-        hand.position.set(0, -0.242, 0.012); hand.castShadow = true; ap.add(hand);
+        var hand = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 12), skinMat);
+        hand.scale.set(1.0, 1.08, 0.96);
+        hand.position.set(0, -0.252, 0.014); hand.castShadow = true; ap.add(hand);
         bodyGrp.add(ap); arms.push(ap);
       });
 
-      // 4. Q 版软润小圆脸（大黑豆眼 + 柔和腮红）
-      var head = new THREE.Mesh(new THREE.SphereGeometry(0.185, 24, 18), skinMat);
-      head.position.y = 0.645; head.castShadow = true; head.receiveShadow = true; bodyGrp.add(head);
-      var eyeMat = new THREE.MeshBasicMaterial({ color: 0x261a18 });
-      [-0.064, 0.064].forEach(function (ex) {
-        var eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), eyeMat);
-        eye.position.set(ex, 0.625, 0.172); bodyGrp.add(eye);
-        var cheek = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), blushMat);
-        cheek.scale.set(1.2, 0.72, 0.45);
-        cheek.position.set(ex * 1.48, 0.595, 0.158); bodyGrp.add(cheek);
+      // 4. 独立可张望头部枢纽（大黑亮豆眼 + 白色高光点 + 软萌粉腮红！）
+      var headGrp = new THREE.Group();
+      headGrp.position.set(0, 0.605, 0);
+      bodyGrp.add(headGrp);
+
+      var head = new THREE.Mesh(new THREE.SphereGeometry(0.195, 24, 18), skinMat);
+      head.position.y = 0.052; head.castShadow = true; head.receiveShadow = true; headGrp.add(head);
+      var eyeMat = new THREE.MeshBasicMaterial({ color: 0x221614 });
+      var glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      [-0.068, 0.068].forEach(function (ex) {
+        var eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), eyeMat);
+        eye.position.set(ex, 0.036, 0.178); headGrp.add(eye);
+        var glint = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 6), glintMat);
+        glint.position.set(ex + 0.009, 0.045, 0.200); headGrp.add(glint);
+        var cheek = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), blushMat);
+        cheek.scale.set(1.22, 0.72, 0.45);
+        cheek.position.set(ex * 1.48, 0.002, 0.164); headGrp.add(cheek);
       });
 
-      // 5. 双圈厚实暖红围巾领 + 清晰可见的飘逸大波浪红围巾尾！
-      var scarfMain = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.060, 16, 32), scarfCollarMat);
+      // 5. 双圈厚实暖红围巾领 + 实时波浪物理飘扬红围巾尾！
+      var scarfMain = new THREE.Mesh(new THREE.TorusGeometry(0.176, 0.064, 16, 32), scarfCollarMat);
       scarfMain.rotation.x = Math.PI / 2 + 0.06;
-      scarfMain.position.set(0, 0.545, 0);
+      scarfMain.position.set(0, 0.550, 0);
       scarfMain.castShadow = true; scarfMain.receiveShadow = true;
       bodyGrp.add(scarfMain);
 
-      var scarfWrap = new THREE.Mesh(new THREE.TorusGeometry(0.160, 0.050, 14, 28), scarfCollarMat);
+      var scarfWrap = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.054, 14, 28), scarfCollarMat);
       scarfWrap.rotation.x = Math.PI / 2 - 0.10;
       scarfWrap.rotation.y = 0.12;
-      scarfWrap.position.set(0, 0.590, 0.006);
+      scarfWrap.position.set(0, 0.596, 0.006);
       scarfWrap.castShadow = true;
       bodyGrp.add(scarfWrap);
 
       var tailPivot = new THREE.Group();
-      tailPivot.position.set(-0.10, 0.535, -0.08);
-      tailPivot.rotation.y = 1.10;
+      tailPivot.position.set(-0.10, 0.545, -0.09);
+      tailPivot.rotation.y = 1.05;
       bodyGrp.add(tailPivot);
-      var tailMesh = new THREE.Mesh(createFlowingScarfRibbon(26), scarfMat);
+      var tailGeo = createFlowingScarfRibbon(22);
+      var tailMesh = new THREE.Mesh(tailGeo, scarfMat);
       tailMesh.castShadow = true; tailMesh.receiveShadow = true;
       tailPivot.add(tailMesh);
 
-      // 6. 参考图同款：宽大微翘丝滑蓝巫师帽 + 饱满奶油黄帽带 + 优雅大弯垂帽尖 + 大号鹅黄绒球！
+      // 6. 高辨识度大轮廓弯尖蓝巫师帽 + 宽亮金黄帽带 + 弹性大号鹅黄绒球！
       var hatGrp = new THREE.Group();
-      hatGrp.position.set(0, 0.705, -0.015);
+      hatGrp.position.set(0, 0.110, -0.015);
       hatGrp.rotation.x = -0.14;
-      bodyGrp.add(hatGrp);
+      headGrp.add(hatGrp);
 
       var brimPts = [
-        new THREE.Vector2(0.14, 0.032),
-        new THREE.Vector2(0.24, 0.014),
-        new THREE.Vector2(0.35, 0.018),
-        new THREE.Vector2(0.430, 0.044),
-        new THREE.Vector2(0.448, 0.066),
-        new THREE.Vector2(0.422, 0.086),
-        new THREE.Vector2(0.330, 0.074),
-        new THREE.Vector2(0.205, 0.080),
-        new THREE.Vector2(0.14, 0.070)
+        new THREE.Vector2(0.15, 0.032),
+        new THREE.Vector2(0.26, 0.012),
+        new THREE.Vector2(0.38, 0.018),
+        new THREE.Vector2(0.468, 0.048),
+        new THREE.Vector2(0.486, 0.072),
+        new THREE.Vector2(0.456, 0.094),
+        new THREE.Vector2(0.355, 0.080),
+        new THREE.Vector2(0.215, 0.084),
+        new THREE.Vector2(0.15, 0.074)
       ];
       var brim = new THREE.Mesh(new THREE.LatheGeometry(brimPts, 44), hatMat);
       brim.castShadow = true; brim.receiveShadow = true;
       hatGrp.add(brim);
 
       var bandPts = [
-        new THREE.Vector2(0.205, 0.056),
-        new THREE.Vector2(0.236, 0.070),
-        new THREE.Vector2(0.238, 0.120),
-        new THREE.Vector2(0.214, 0.146),
-        new THREE.Vector2(0.185, 0.140)
+        new THREE.Vector2(0.212, 0.058),
+        new THREE.Vector2(0.252, 0.074),
+        new THREE.Vector2(0.254, 0.136),
+        new THREE.Vector2(0.226, 0.164),
+        new THREE.Vector2(0.194, 0.156)
       ];
       var band = new THREE.Mesh(new THREE.LatheGeometry(bandPts, 36), bandMat);
       band.castShadow = true; band.receiveShadow = true;
       hatGrp.add(band);
 
-      // 丝滑无折痕连续弯曲帽筒（解析平滑半径递减 + 接缝法线平均！）
+      // 更高挑灵动的弯曲蓝帽筒 + 弹性晃动鹅黄绒球
       var conePts = [
-        new THREE.Vector3( 0.00, 0.088,  0.00),
-        new THREE.Vector3(-0.01, 0.225, -0.02),
-        new THREE.Vector3(-0.06, 0.355, -0.09),
-        new THREE.Vector3(-0.16, 0.398, -0.21),
-        new THREE.Vector3(-0.26, 0.335, -0.32)
+        new THREE.Vector3( 0.00, 0.094,  0.00),
+        new THREE.Vector3(-0.02, 0.255, -0.02),
+        new THREE.Vector3(-0.09, 0.410, -0.10),
+        new THREE.Vector3(-0.21, 0.452, -0.22),
+        new THREE.Vector3(-0.33, 0.372, -0.34)
       ];
       var hatCone = new THREE.Mesh(
-        createSmoothCurvedCone(conePts, function (t) { return 0.214 * Math.pow(1 - t, 0.78) + 0.022; }, 36, 28),
+        createSmoothCurvedCone(conePts, function (t) { return 0.228 * Math.pow(1 - t, 0.76) + 0.026; }, 36, 28),
         hatMat
       );
       hatCone.castShadow = true; hatCone.receiveShadow = true;
       hatGrp.add(hatCone);
 
-      var pom = new THREE.Mesh(new THREE.SphereGeometry(0.092, 22, 18), pomMat);
-      pom.position.set(-0.275, 0.322, -0.342);
+      var pom = new THREE.Mesh(new THREE.SphereGeometry(0.112, 22, 18), pomMat);
+      pom.position.set(-0.352, 0.356, -0.366);
       pom.castShadow = true; pom.receiveShadow = true;
       hatGrp.add(pom);
 
       root.userData = {
         normalRig: normalRig, yawRig: yawRig, bodyGrp: bodyGrp,
-        tail: tailPivot, hatGrp: hatGrp,
+        headGrp: headGrp, tail: tailPivot, tailGeo: tailGeo, hatGrp: hatGrp, pom: pom,
         leftLeg: legs[0], rightLeg: legs[1], leftArm: arms[0], rightArm: arms[1],
-        hatBaseY: 0.705
+        hatBaseY: 0.110, pomBase: pom.position.clone()
       };
       return root;
     }
 
     var wizard = createWizard();
     scene.add(wizard);
+
+    // 灵动奔跑脚步软烟尘与魔法金星微粒池（零 GC 复用，赋予小巫师轻快跳跃的真实运动感！）
+    var dustGroup = new THREE.Group();
+    scene.add(dustGroup);
+    var dustPool = [];
+    var dustMatA = new THREE.MeshBasicMaterial({ color: 0xfff8ea, transparent: true, opacity: 0.72 });
+    var dustMatB = new THREE.MeshBasicMaterial({ color: 0xffe484, transparent: true, opacity: 0.85 });
+    for (var di = 0; di < 10; di++) {
+      var isSpark = (di % 3 === 0);
+      var dm = new THREE.Mesh(
+        isSpark ? new THREE.OctahedronGeometry(0.055, 0) : new THREE.SphereGeometry(0.075, 8, 6),
+        (isSpark ? dustMatB : dustMatA).clone()
+      );
+      dm.visible = false;
+      dustGroup.add(dm);
+      dustPool.push({ mesh: dm, life: 0, maxLife: 0.48, vel: new THREE.Vector3(), isSpark: isSpark });
+    }
+    var dustCursor = 0;
+    function spawnWizardDust(pos, upVec, moveVel, burstCount) {
+      var cnt = burstCount || 1;
+      for (var k = 0; k < cnt; k++) {
+        var d = dustPool[dustCursor++ % dustPool.length];
+        d.life = d.maxLife;
+        d.mesh.visible = true;
+        d.mesh.position.copy(pos)
+          .addScaledVector(upVec, 0.06 + Math.random() * 0.06)
+          .add(new THREE.Vector3((Math.random() - 0.5) * 0.18, 0, (Math.random() - 0.5) * 0.18));
+        d.vel.set((Math.random() - 0.5) * 0.55, 0.42 + Math.random() * 0.35, (Math.random() - 0.5) * 0.55);
+        if (moveVel) d.vel.addScaledVector(moveVel, -0.35);
+      }
+    }
 
     // 礼花粒子
     var confettiGroup = new THREE.Group();
@@ -2412,7 +2483,11 @@ function createV4SceneKit() {
       bottom: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0))
     };
 
-    var wizAnim = { lastT: null, runBlend: 0, phase: 0, yaw: 0, hasYaw: false };
+    var wizAnim = {
+      lastT: null, runBlend: 0, phase: 0, yaw: -Math.PI * 0.72, hasYaw: false,
+      scarfPhase: 0, turnBank: 0, stopSquash: 0, stopSquashVel: 0,
+      wasRunning: false, lastStepIdx: -1, lastPos: new THREE.Vector3()
+    };
 
     function resize(width, height, dpr) {
       if (!width || !height) return;
@@ -2430,7 +2505,9 @@ function createV4SceneKit() {
       eng = getGeoEngine(eng);
       if (activeWorldRef !== world) {
         activeWorldRef = world;
-        wizAnim.runBlend = 0; wizAnim.hasYaw = false; wizAnim.yaw = 0;
+        wizAnim.runBlend = 0; wizAnim.hasYaw = false; wizAnim.yaw = -Math.PI * 0.72;
+        wizAnim.turnBank = 0; wizAnim.stopSquash = 0; wizAnim.stopSquashVel = 0;
+        wizAnim.wasRunning = false; wizAnim.lastStepIdx = -1;
         buildSceneForWorld(world, eng);
       }
       resize(width, height, dpr);
@@ -2661,6 +2738,7 @@ function createV4SceneKit() {
         }
       }
 
+      var yawVel = 0;
       if (seg && !isPortal && !seg.isIllusion && !usingFull3DBasis) {
         var aB = blockById[seg.fromId], bB = blockById[seg.toId];
         if (aB && bB) {
@@ -2672,33 +2750,61 @@ function createV4SceneKit() {
               var dyaw = wantY - wizAnim.yaw;
               while (dyaw > Math.PI) dyaw -= Math.PI * 2;
               while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-              wizAnim.yaw += dyaw * Math.min(1, dt * 13.5);
+              var stepYaw = dyaw * Math.min(1, dt * 15.5);
+              wizAnim.yaw += stepYaw;
+              yawVel = stepYaw / Math.max(0.008, dt);
             }
           }
         }
       }
 
-      wizAnim.runBlend += ((isRunning ? 1 : 0) - wizAnim.runBlend) * Math.min(1, dt * 13.0);
+      // 落地弹性压扁回弹弹簧（停步/跳落时 Q 弹生动，零木偶急停感！）
+      if (wizAnim.wasRunning && !isRunning) {
+        wizAnim.stopSquashVel = -2.8;
+        spawnWizardDust(wizWorldPos, wizUpVec, null, 2);
+      }
+      wizAnim.wasRunning = isRunning;
+      var kSpr = 95.0, cDamp = 12.5;
+      wizAnim.stopSquashVel += (-kSpr * wizAnim.stopSquash - cDamp * wizAnim.stopSquashVel) * dt;
+      wizAnim.stopSquash += wizAnim.stopSquashVel * dt;
+      wizAnim.stopSquash = Math.max(-0.22, Math.min(0.22, wizAnim.stopSquash));
+
+      // 转弯侧倾压弯惯性
+      var targetBank = Math.max(-0.34, Math.min(0.34, -yawVel * 0.055));
+      wizAnim.turnBank += (targetBank - wizAnim.turnBank) * Math.min(1, dt * 11.0);
+
+      wizAnim.runBlend += ((isRunning ? 1 : 0) - wizAnim.runBlend) * Math.min(1, dt * 14.5);
       var rb = wizAnim.runBlend;
-      if (isRunning) wizAnim.phase += dt * 14.0;
-      else if (rb > 0.01) wizAnim.phase += dt * 7.0 * rb;
+      if (isRunning) wizAnim.phase += dt * 17.5;
+      else if (rb > 0.01) wizAnim.phase += dt * 8.5 * rb;
+
+      // 每踏出一步自动喷出轻盈脚步尘团/星屑
+      if (isRunning) {
+        var curStepIdx = Math.floor(wizAnim.phase / Math.PI);
+        if (curStepIdx !== wizAnim.lastStepIdx) {
+          wizAnim.lastStepIdx = curStepIdx;
+          var moveDirV = new THREE.Vector3(Math.sin(wizAnim.yaw), 0, Math.cos(wizAnim.yaw));
+          spawnWizardDust(wizWorldPos, wizUpVec, moveDirV, 1);
+        }
+      }
 
       var stride = Math.sin(wizAnim.phase);
       var bounce = Math.abs(Math.sin(wizAnim.phase));
-      var runHop = bounce * 0.08 * rb;
+      // 轻快弹性小跳步（明显弹跳弧线 + 奔跑运动感！）
+      var runHop = Math.pow(bounce, 0.82) * 0.19 * rb;
       var manualJump = 0, jumpAir = 0;
       if (world.playerJumpT > 0) {
         var jSin = Math.sin(world.playerJumpT * Math.PI);
         var pr = Math.max(0.18, Math.min(1.0, (world.playerJumpPeak || 12) / 36));
-        manualJump = jSin * 0.42 * pr;
+        manualJump = jSin * 0.46 * pr;
         jumpAir = jSin * pr;
       }
       var pScale = 1.0, pLift = 0;
       if (isPortal) {
         var wt = Math.max(0, Math.min(1, seg.t || 0));
         pScale = wt < 0.5 ? Math.max(0.06, 1 - (wt * 2) * (wt * 2)) : (0.06 + 0.94 * Math.sin(((wt - 0.5) * 2) * Math.PI * 0.5));
-        pLift = Math.sin(wt * Math.PI) * 0.25;
-        wizAnim.yaw += dt * 12.0;
+        pLift = Math.sin(wt * Math.PI) * 0.28;
+        wizAnim.yaw += dt * 14.0;
       }
 
       wizard.position.copy(wizWorldPos);
@@ -2709,30 +2815,75 @@ function createV4SceneKit() {
       }
       var totalHop = Math.max(runHop, manualJump) + pLift;
       wizard.position.addScaledVector(wizUpVec, totalHop);
-      wizard.userData.normalRig.quaternion.slerp(targetFaceQuat, Math.min(1, dt * 14.0));
+      wizard.userData.normalRig.quaternion.slerp(targetFaceQuat, Math.min(1, dt * 15.0));
       wizard.userData.yawRig.rotation.y = usingFull3DBasis ? 0 : wizAnim.yaw;
 
+      // 呼吸待机 + 活泼 Q 弹奔跑挤压拉伸 + 前倾冲刺 + 弯道压弯
+      var idleBreath = Math.sin(tSec * 2.8) * 0.036 * (1 - rb);
+      var idleSway = Math.sin(tSec * 1.65) * 0.038 * (1 - rb);
       var bg = wizard.userData.bodyGrp;
-      var baseS = 1.06 * pScale;
-      var sy = 1 + (bounce - 0.42) * 0.09 * rb + jumpAir * 0.13;
-      var sxz = 1 / Math.sqrt(Math.max(0.84, sy));
+      var baseS = 1.22 * pScale;
+      var sy = 1 + idleBreath + (bounce - 0.36) * 0.18 * rb + jumpAir * 0.17 + wizAnim.stopSquash;
+      var sxz = 1 / Math.sqrt(Math.max(0.78, sy));
       bg.scale.set(baseS * sxz, baseS * sy, baseS * sxz);
-      bg.rotation.x = 0.14 * rb - jumpAir * 0.09;
-      bg.rotation.z = stride * 0.085 * rb;
+      bg.rotation.x = 0.26 * rb - jumpAir * 0.11 + Math.sin(tSec * 2.8) * 0.025 * (1 - rb);
+      bg.rotation.z = stride * 0.135 * rb + wizAnim.turnBank + idleSway;
 
-      wizard.userData.leftLeg.rotation.x = stride * 0.72 * rb;
-      wizard.userData.rightLeg.rotation.x = -stride * 0.72 * rb;
-      var cheer = (world.won ? 0.85 : 0) + jumpAir * 0.70;
-      wizard.userData.leftArm.rotation.x = 0.08 - stride * 0.52 * rb;
-      wizard.userData.rightArm.rotation.x = 0.08 + stride * 0.52 * rb;
-      wizard.userData.leftArm.rotation.z = -0.46 - 0.10 * rb - cheer * 1.05;
-      wizard.userData.rightArm.rotation.z = 0.46 + 0.10 * rb + cheer * 1.05;
-      // 围巾随微风水平轻扬、奔跑时向后飘展起伏
-      var breeze = Math.sin((isRunning ? wizAnim.phase : tSec * 2.4) - 0.6);
-      wizard.userData.tail.rotation.y = 1.10 * (1 - 0.62 * rb) + breeze * (0.09 + 0.16 * rb);
-      wizard.userData.tail.rotation.x = 0.04 + 0.14 * rb + Math.cos((isRunning ? wizAnim.phase * 1.1 : tSec * 1.8)) * (0.04 + 0.07 * rb);
-      wizard.userData.hatGrp.position.y = (wizard.userData.hatBaseY || 0.695) + Math.abs(Math.sin(wizAnim.phase - 0.5)) * 0.022 * rb;
-      wizard.userData.hatGrp.rotation.x = -0.14 - 0.05 * rb + Math.sin(tSec * 1.8) * 0.015;
+      // 灵动小短靴迈步 + 宽袖大摆臂（欢呼/跳跃时高举双臂！）
+      wizard.userData.leftLeg.rotation.x = stride * 1.08 * rb;
+      wizard.userData.rightLeg.rotation.x = -stride * 1.08 * rb;
+      var cheer = (world.won ? 0.92 : 0) + jumpAir * 0.78;
+      wizard.userData.leftArm.rotation.x = 0.10 - stride * 0.92 * rb + Math.sin(tSec * 2.2) * 0.08 * (1 - rb);
+      wizard.userData.rightArm.rotation.x = 0.10 + stride * 0.92 * rb - Math.sin(tSec * 2.2) * 0.08 * (1 - rb);
+      wizard.userData.leftArm.rotation.z = -0.52 - 0.16 * rb - cheer * 1.08 + Math.sin(tSec * 2.8) * 0.05 * (1 - rb);
+      wizard.userData.rightArm.rotation.z = 0.52 + 0.16 * rb + cheer * 1.08 - Math.sin(tSec * 2.8) * 0.05 * (1 - rb);
+
+      // 好奇四处张望的小脑袋 + 延迟回弹的蓝巫师帽与晃动鹅黄绒球！
+      var lookIdle = Math.sin(tSec * 1.15) * 0.24 * (1 - rb);
+      var nodIdle = Math.sin(tSec * 2.3) * 0.055 * (1 - rb);
+      if (wizard.userData.headGrp) {
+        wizard.userData.headGrp.rotation.y = lookIdle - wizAnim.turnBank * 0.6;
+        wizard.userData.headGrp.rotation.x = nodIdle - 0.10 * rb;
+        wizard.userData.headGrp.rotation.z = Math.sin(tSec * 0.85) * 0.06 * (1 - rb) - stride * 0.07 * rb;
+      }
+      var hatLag = Math.sin(wizAnim.phase - 0.85);
+      wizard.userData.hatGrp.position.y = (wizard.userData.hatBaseY || 0.110) + Math.abs(hatLag) * 0.048 * rb + Math.max(0, -wizAnim.stopSquash) * 0.12;
+      wizard.userData.hatGrp.rotation.x = -0.14 - 0.12 * rb + hatLag * 0.09 * rb + Math.sin(tSec * 2.2) * 0.03;
+      wizard.userData.hatGrp.rotation.z = hatLag * 0.08 * rb + wizAnim.turnBank * 0.75;
+      if (wizard.userData.pom && wizard.userData.pomBase) {
+        var pb = wizard.userData.pomBase;
+        wizard.userData.pom.position.set(
+          pb.x + Math.sin(tSec * 3.8 + wizAnim.phase * 0.6) * (0.015 + 0.032 * rb),
+          pb.y + Math.cos(tSec * 4.2 + wizAnim.phase) * (0.012 + 0.038 * rb),
+          pb.z
+        );
+      }
+
+      // 实时顶点行波物理红围巾（待机微风轻摆 -> 奔跑呼呼拉直翻飞 -> 拐弯帅气甩尾！）
+      wizAnim.scarfPhase += dt * (4.6 + 11.5 * rb);
+      wizard.userData.tail.rotation.y = 1.02 * (1 - 0.72 * rb) + Math.sin(wizAnim.scarfPhase * 0.5) * (0.08 + 0.10 * rb);
+      wizard.userData.tail.rotation.x = 0.05 + 0.22 * rb;
+      if (wizard.userData.tailGeo) {
+        updateFlowingScarfRibbon(wizard.userData.tailGeo, wizAnim.scarfPhase, rb, wizAnim.turnBank * 2.2);
+      }
+
+      // 更新脚步轻盈尘团与魔法金星微粒
+      for (var dpi = 0; dpi < dustPool.length; dpi++) {
+        var dp = dustPool[dpi];
+        if (dp.life <= 0) continue;
+        dp.life -= dt;
+        if (dp.life <= 0) {
+          dp.mesh.visible = false;
+        } else {
+          var fracD = dp.life / dp.maxLife;
+          dp.mesh.position.addScaledVector(dp.vel, dt);
+          dp.vel.multiplyScalar(Math.pow(0.25, dt));
+          var dSc = dp.isSpark ? (0.4 + 0.9 * Math.sin(fracD * Math.PI)) : (0.55 + (1 - fracD) * 0.95);
+          dp.mesh.scale.setScalar(dSc);
+          if (dp.isSpark) dp.mesh.rotation.y += dt * 8.0;
+          dp.mesh.material.opacity = fracD * (dp.isSpark ? 0.88 : 0.62);
+        }
+      }
 
       if (world.celebrateTimer > 0) {
         confettiGroup.visible = true;
