@@ -1,7 +1,86 @@
 // ============================================================================
 // 第 1 章：晨曦庭院（晨曦莫兰迪）— 精简蓝图库（每关 < 1KB）
 // ============================================================================
+import geoEng from '../../core/engine/geoEngine.js';
+
 const ISO_PITCH = Math.atan(Math.SQRT1_2);
+
+function buildMobiusLevel4() {
+  const MOB_CFG = {
+    cx: 0, cy: 2.36, cz: 0,
+    R: 3.0, halfWidth: 0.52, thick: 0.28, twistPhase: 0,
+    gatePivotId: 'pv_mb', gateHitId: 'm2', gateU: Math.PI * 0.5, gateHalfSpan: 0.36
+  };
+  const mobBlocks = [];
+  const mobLinks = [];
+  const N = 16;
+  for (let k = 0; k < N; k++) {
+    const u = (k * Math.PI * 4) / N;
+    const sm = geoEng.sampleMobius(MOB_CFG, u);
+    const blk = {
+      id: 'm' + k,
+      x: Math.round(sm.pos.x),
+      y: Math.round(sm.pos.y),
+      z: Math.round(sm.pos.z),
+      mobiusU: u,
+      color: k < 8 ? 'cream' : 'sage'
+    };
+    if (k === 2 || k === 10) { blk.role = 'pivot'; blk.pivotId = 'pv_mb'; blk.mobiusGate = true; }
+    if (k === 13) { blk.role = 'switch'; blk.switchGroup = 'mobGate'; }
+    if (k === 14) { blk.hiddenGroup = 'mobGate'; }
+    mobBlocks.push(blk);
+  }
+  for (let k2 = 0; k2 < N; k2++) {
+    const next = (k2 + 1) % N;
+    const lk = { a: 'm' + k2, b: 'm' + next, kind: 'mobius' };
+    if (k2 === 1 || k2 === 2 || k2 === 9 || k2 === 10) lk.needPivot = { id: 'pv_mb', rots: [0] };
+    mobLinks.push(lk);
+  }
+  mobLinks.push({ a: 's', b: 'm0', kind: 'mobius' });
+
+  return {
+    id: 4,
+    chapterId: 1,
+    name: '莫比乌斯环殿',
+    tip: '咬合扭转环踏向反面，借双枢双印登临环心圣亭',
+    cameraMode: 'horizontal',
+    initView: 0,
+    initYaw: Math.PI / 4,
+    initPitch: ISO_PITCH,
+    parMoves: 12,
+    mobius: MOB_CFG,
+    links: mobLinks,
+    sliders: [
+      { id: 'sl_mb', axis: 'y', min: 0, max: 2, init: 0 }
+    ],
+    pivots: [
+      { id: 'pv_mb', axis: 'x', cx: 0, cy: 2.36, cz: 3.0, init: 3, mobiusGate: true },
+      { id: 'pv_sky', axis: 'y', cx: 2, cy: 6, cz: 5, init: 1 }
+    ],
+    winGroups: [
+      { ids: ['m_hi', 'p2a'], delta: [-2, -1.5, 2] },
+      { ids: ['g0', 'stg', 'g'], delta: [1, -1, 2], hasGoal: true }
+    ],
+    blocks: [
+      { id: 's',    x: 4, y: 2, z: 0,  role: 'start', color: 'cream' },
+      { id: 'dec1', x: 5, y: 2, z: 0,  color: 'sage', decorStyle: 'colonnade' },
+      { id: 'sl1',  x: 4, y: 2, z: 1,  role: 'slider', sliderId: 'sl_mb', color: 'terra' },
+      ...mobBlocks,
+      { id: 'sp1',  x: 2, y: 6, z: 4,  role: 'pivot', pivotId: 'pv_sky', color: 'sage', noPillar: true },
+      { id: 'sp2',  x: 2, y: 6, z: 5,  role: 'pivot', pivotId: 'pv_sky', color: 'sage', noPillar: true },
+      { id: 'sp3',  x: 2, y: 6, z: 6,  role: 'pivot', pivotId: 'pv_sky', color: 'sage', noPillar: true },
+      { id: 'sdec', x: 4, y: 6, z: 5,  color: 'cream', decorStyle: 'window', noPillar: true },
+      { id: 'swB',  x: 2, y: 6, z: 7,  role: 'switch', switchGroup: 'crownGate', color: 'terra', pointedBase: true },
+      { id: 'm_hi', x: 6, y: 6, z: -2, hiddenGroup: 'mobGate', color: 'sage', pointedBase: true },
+      { id: 'p2a',  x: 6, y: 6, z: -3, role: 'portal', portalId: 'p2', portalLockGroup: 'mobGate', color: 'cream', pointedBase: true },
+      { id: 'p2b',  x: -1, y: 6, z: 0, role: 'portal', portalId: 'p2', portalLockGroup: 'mobGate', color: 'cream', pointedBase: true },
+      { id: 'h_fin',x: -1, y: 6, z: -1, hiddenGroup: 'crownGate', color: 'sage', noPillar: true },
+      { id: 'g0',   x: -2, y: 7, z: -3, color: 'cream', pointedBase: true },
+      { id: 'stg',  x: -1, y: 8, z: -3, stairDir: 'x+', escherStair: true, color: 'terra' },
+      { id: 'g',    x: 0,  y: 8, z: -3, role: 'goal', color: 'cream', pointedBase: true }
+    ]
+  };
+}
 
 export const CHAPTER_1 = {
   id: 1,
@@ -145,6 +224,7 @@ export const CHAPTER_1 = {
         { id: 'stg',  x: 0,  y: 7,  z: -4, stairDir: 'x-', escherStair: true, color: 'terra' },
         { id: 'g',    x: -1, y: 7,  z: -4, role: 'goal', color: 'cream' }
       ]
-    }
+    },
+    buildMobiusLevel4()
   ]
 };

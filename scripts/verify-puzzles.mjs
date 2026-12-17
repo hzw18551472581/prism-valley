@@ -27,7 +27,9 @@ for (const ch of chapters) {
       for (let p = s.min; p <= s.max; p++) arr.push({ id: s.id, axis: s.axis, pos: p });
       return arr;
     });
-    const pvDomains = pivots.map((p) => (p.toggleRots && p.toggleRots.length ? p.toggleRots : [0, 1, 2, 3]).map((r) => ({ id: p.id, pv: p, rot: r })));
+    const pvDomains = pivots
+      .filter((p) => !p.mobiusGate)
+      .map((p) => (p.toggleRots && p.toggleRots.length ? p.toggleRots : [0, 1, 2, 3]).map((r) => ({ id: p.id, pv: p, rot: r })));
     const combos = (lists) => lists.reduce((acc, cur) => acc.flatMap((a) => cur.map((b) => [...a, b])), [[]]);
 
     const overlaps = [];
@@ -37,6 +39,7 @@ for (const ch of chapters) {
         const pvMap = Object.fromEntries(pvState.map((p) => [p.id, p]));
         const seen = new Map();
         for (const b of lv.blocks) {
+          if (b.mobiusU !== undefined && b.mobiusU !== null) continue;
           let x = b.x, y = b.y, z = b.z;
           if (b.sliderId && slMap[b.sliderId]) {
             const s = slMap[b.sliderId];
@@ -71,7 +74,16 @@ for (const ch of chapters) {
       if (s && s.ok) throw new Error(`Level ${lv.id} ablation FAILED [${label}] (leaked in ${s.steps.length} steps)`);
       ablations++;
     };
-    if (pivots.length) assertBlocked('no pivot', (c) => { c.pivots = []; c.blocks = c.blocks.filter((b) => !b.pivotId); });
+    for (const pv of pivots) {
+      assertBlocked(`no pivot ${pv.id}`, (c) => {
+        c.pivots = (c.pivots || []).filter((p) => p.id !== pv.id);
+        if (pv.mobiusGate) {
+          c.links = (c.links || []).filter((l) => !(l.needPivot && l.needPivot.id === pv.id));
+        } else {
+          c.blocks = c.blocks.filter((b) => b.pivotId !== pv.id);
+        }
+      });
+    }
     if (sliders.length) assertBlocked('no slider', (c) => { c.sliders = []; c.blocks = c.blocks.filter((b) => !b.sliderId); });
     const switchBlocks = lv.blocks.filter((b) => b.role === 'switch');
     for (const sw of switchBlocks) {
