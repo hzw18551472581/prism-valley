@@ -73,8 +73,11 @@ for (const ch of chapters) {
     };
     if (pivots.length) assertBlocked('no pivot', (c) => { c.pivots = []; c.blocks = c.blocks.filter((b) => !b.pivotId); });
     if (sliders.length) assertBlocked('no slider', (c) => { c.sliders = []; c.blocks = c.blocks.filter((b) => !b.sliderId); });
-    if (lv.blocks.some((b) => b.role === 'switch')) {
-      assertBlocked('no switch', (c) => { c.blocks.forEach((b) => { if (b.role === 'switch') { delete b.role; delete b.switchGroup; } }); });
+    const switchBlocks = lv.blocks.filter((b) => b.role === 'switch');
+    for (const sw of switchBlocks) {
+      assertBlocked(`no switch ${sw.id}`, (c) => {
+        c.blocks.forEach((b) => { if (b.id === sw.id) { delete b.role; delete b.switchGroup; } });
+      });
     }
     const portalIds = [...new Set(lv.blocks.filter((b) => b.role === 'portal' && b.portalId).map((b) => b.portalId))];
     for (const pid of portalIds) {

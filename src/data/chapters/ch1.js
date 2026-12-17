@@ -99,6 +99,52 @@ export const CHAPTER_1 = {
         { id: 'stg',  x: -1, y: 5, z: 2,  stairDir: 'x+', escherStair: true, color: 'terra' },
         { id: 'g',    x: 0,  y: 5, z: 2,  role: 'goal', color: 'cream' }
       ]
+    },
+    {
+      id: 3,
+      chapterId: 1,
+      name: '镜影双界',
+      tip: '入水寻倒影，借双界机关步步登星穹',
+      cameraMode: 'horizontal',
+      initView: 0,
+      initYaw: 0 * Math.PI / 2 + Math.PI / 4,
+      initPitch: ISO_PITCH,
+      parMoves: 11,
+      mirrorWaterY: 0.5,
+      sliders: [
+        { id: 'sl3_v', axis: 'y', min: 0, max: 2, init: 0 }
+      ],
+      pivots: [
+        { id: 'pv3_mir', axis: 'y', cx: 0, cy: -1, cz: -1, init: 1 }
+      ],
+      winGroups: [
+        { ids: ['p1a'], delta: [2, -2, -1] },
+        { ids: ['u1', 'swB'], delta: [-1, -2, 2] },
+        { ids: ['hu1', 'stg', 'g'], delta: [1, -3, 2], hasGoal: true }
+      ],
+      blocks: [
+        { id: 's',    x: 0,  y: 2,  z: 2,  role: 'start', color: 'cream' },
+        { id: 'a1',   x: 0,  y: 2,  z: 1,  color: 'cream', decorStyle: 'colonnade' },
+        { id: 'dec1', x: -1, y: 2,  z: 2,  color: 'sage', decorStyle: 'window' },
+        { id: 'dec2', x: -2, y: 2,  z: 2,  color: 'cream', decorStyle: 'colonnade' },
+        { id: 'p1a',  x: -3, y: 4,  z: 3,  role: 'portal', portalId: 'p1', color: 'sage' },
+        { id: 'p1b',  x: 0,  y: -1, z: 2,  walkFace: 'bottom', mirrorWalk: true, role: 'portal', portalId: 'p1', color: 'sage', noPillar: true },
+        { id: 'm0',   x: 0,  y: -1, z: 1,  walkFace: 'bottom', mirrorWalk: true, color: 'sage', noPillar: true },
+        { id: 'mp1',  x: 0,  y: -1, z: 0,  walkFace: 'bottom', mirrorWalk: true, role: 'pivot', pivotId: 'pv3_mir', color: 'sage', noPillar: true },
+        { id: 'mp2',  x: 0,  y: -1, z: -1, walkFace: 'bottom', mirrorWalk: true, role: 'pivot', pivotId: 'pv3_mir', color: 'sage', noPillar: true },
+        { id: 'mp3',  x: 0,  y: -1, z: -2, walkFace: 'bottom', mirrorWalk: true, role: 'pivot', pivotId: 'pv3_mir', color: 'sage', noPillar: true },
+        { id: 'mdec', x: -2, y: -1, z: -1, walkFace: 'bottom', mirrorWalk: true, color: 'cream', noPillar: true },
+        { id: 'swA',  x: 0,  y: -1, z: -3, walkFace: 'bottom', mirrorWalk: true, role: 'switch', switchGroup: 'mirGate', color: 'terra', noPillar: true },
+        { id: 'hm1',  x: 1,  y: -1, z: -3, walkFace: 'bottom', mirrorWalk: true, hiddenGroup: 'mirGate', color: 'sage', noPillar: true },
+        { id: 'p3a',  x: 2,  y: -1, z: -3, walkFace: 'bottom', mirrorWalk: true, role: 'portal', portalId: 'p3', portalLockGroup: 'mirGate', color: 'slate', noPillar: true },
+        { id: 'p3b',  x: 4,  y: 2,  z: -1, role: 'portal', portalId: 'p3', portalLockGroup: 'mirGate', color: 'slate' },
+        { id: 'sl1',  x: 4,  y: 2,  z: -2, role: 'slider', sliderId: 'sl3_v', color: 'terra' },
+        { id: 'u1',   x: 5,  y: 4,  z: -4, color: 'cream', decorStyle: 'colonnade' },
+        { id: 'swB',  x: 5,  y: 4,  z: -5, role: 'switch', switchGroup: 'skyCrown', color: 'terra' },
+        { id: 'hu1',  x: 1,  y: 6,  z: -4, hiddenGroup: 'skyCrown', color: 'sage' },
+        { id: 'stg',  x: 0,  y: 7,  z: -4, stairDir: 'x-', escherStair: true, color: 'terra' },
+        { id: 'g',    x: -1, y: 7,  z: -4, role: 'goal', color: 'cream' }
+      ]
     }
   ]
 };
