@@ -238,6 +238,8 @@ function createGeoEngine() {
         decorShape: b.decorShape || null,
         decorStyle: b.decorStyle || null,
         decorCap: b.decorCap || null,
+        v4Style: b.v4Style || null,
+        v4Cfg: b.v4Cfg || null,
         cylHeight: b.cylHeight || 1,
         pointedBase: Boolean(b.pointedBase),
         mistBase: Boolean(b.mistBase),
@@ -1320,7 +1322,9 @@ function createGeoEngine() {
     var camMode = srcWorld.cameraMode;
     var allCamCodes = camMode === 'horizontal'
       ? [0, 1, 2, 3]
-      : (camMode === 'full360' ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [0]);
+      : (camMode === 'full360'
+        ? [0, 1, 2, 3, 4, 5, 6, 7, 8]
+        : (camMode === 'fixed' ? [lv.initView || 0] : [0]));
 
     var initSw = [];
     for (var gk in srcWorld.triggeredGroups) {

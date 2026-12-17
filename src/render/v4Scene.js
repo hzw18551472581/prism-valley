@@ -14,6 +14,7 @@ import {
   WebGLRenderer
 } from 'three';
 import geoEngine from '../core/engine/geoEngine.js';
+import { buildV4BlockVisual, buildFacetedIsland } from '../core/parametric/synthesizer.js';
 
 const THREE = {
   ACESFilmicToneMapping, AmbientLight, BackSide, Box3, BoxGeometry,
@@ -192,7 +193,7 @@ function createV4SceneKit() {
   // 4 组传送门区分配色 + 拱顶几何徽章（色觉无障碍）
   var PORTAL_STYLES = {
     p1: { color: 0x42f0ff, inner: '#b8ffff', mid: '#32dce8', rim: '#169cb0', crest: 'moon',    frameTint: 0xaef0f4 },
-    p2: { color: 0xff86cc, inner: '#ffe0f4', mid: '#f26eb8', rim: '#b83c82', crest: 'diamond', frameTint: 0xf4c4df },
+    p2: { color: 0xffc6b8, inner: '#fffaf5', mid: '#ffd8d0', rim: '#e59c90', crest: 'diamond', frameTint: 0xebb1a6 },
     p3: { color: 0xffcf54, inner: '#fff5c8', mid: '#f5b838', rim: '#c48018', crest: 'sun',     frameTint: 0xf5dfa8 },
     p4: { color: 0xb48eff, inner: '#ece0ff', mid: '#9872f0', rim: '#6242b8', crest: 'ring',    frameTint: 0xd4c2f8 }
   };
@@ -1923,6 +1924,25 @@ function createV4SceneKit() {
         }
       }
 
+      // 可选：V4 参数化静态悬浮切面岩岛（自动置于建筑底部云海，零阻挡点击热区！）
+      var v4Ctx = {
+        ENVELOPE: ENVELOPE,
+        MAT: MAT,
+        portalMats: portalMats,
+        texStarGlow: texStarGlow,
+        getBeveledBox: getBeveledBox,
+        addBox: addBox,
+        getColorMats: getColorMats,
+        getPortalStyle: getPortalStyle
+      };
+      var levelIslands = (world.level && world.level.islands) || [];
+      for (var ili = 0; ili < levelIslands.length; ili++) {
+        var islDef = levelIslands[ili];
+        var islMesh = buildFacetedIsland(v4Ctx, islDef);
+        islMesh.position.set(islDef.x || 0, islDef.y || 0, islDef.z || 0);
+        activeRoot.add(islMesh);
+      }
+
       // 可选：水面倒影镜面水盘
       if (world.level && world.level.mirrorWaterY !== undefined && world.level.mirrorWaterY !== null) {
         mirrorWater = buildMirrorWaterPlane(world.level.mirrorWaterY);
@@ -2075,54 +2095,86 @@ function createV4SceneKit() {
           var sl = sliderMap[b.sliderId];
           var ax = b.sliderAxis || sl.axis;
           var dir = b.sliderDir !== undefined ? b.sliderDir : 1;
-          var spanLen = Math.abs(sl.max - sl.min) + 0.90;
+          var spanLen = Math.abs(sl.max - sl.min) + 1.05;
           var midStep = (sl.min + sl.max) * 0.5 * dir;
-          var railGeo = ax === 'y'
-            ? new THREE.BoxGeometry(0.14, spanLen, 0.14)
-            : (ax === 'x' ? new THREE.BoxGeometry(spanLen, 0.12, 0.14) : new THREE.BoxGeometry(0.14, 0.12, spanLen));
-          var rail = new THREE.Mesh(railGeo, MAT.brass);
-          var wfRail = b.walkFace || 'top';
-          var railOffX = wfRail === 'right' ? -0.42 : (wfRail === 'left' ? 0.42 : 0);
-          var railOffY = (ax === 'y' || wfRail === 'right' || wfRail === 'left' || wfRail === 'front' || wfRail === 'back') ? 0 : (wfRail === 'bottom' ? 0.42 : -0.42);
-          var railOffZ = wfRail === 'front' ? -0.42 : (wfRail === 'back' ? 0.42 : 0);
-          rail.position.set(
-            b.baseX + (ax === 'x' ? midStep : railOffX),
-            b.baseY + (ax === 'y' ? midStep : railOffY),
-            b.baseZ + (ax === 'z' ? midStep : railOffZ)
-          );
-          activeRoot.add(rail);
+          if (b.v4Style === 'slidingArch' && (ax === 'x' || ax === 'z')) {
+            // V4 概念图同款：精致圆柱双黄铜横梁滑轨，居中穿过拱桥半圆腹洞！
+            var railGrp = new THREE.Group();
+            [-0.14, 0.14].forEach(function (rOff) {
+              var bar = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, spanLen, 12), MAT.brass);
+              if (ax === 'x') { bar.rotation.z = Math.PI / 2; bar.position.set(0, -0.32, rOff); }
+              else { bar.rotation.x = Math.PI / 2; bar.position.set(rOff, -0.32, 0); }
+              bar.castShadow = true;
+              railGrp.add(bar);
+            });
+            railGrp.position.set(
+              b.baseX + (ax === 'x' ? midStep : 0),
+              b.baseY,
+              b.baseZ + (ax === 'z' ? midStep : 0)
+            );
+            activeRoot.add(railGrp);
+          } else {
+            var railGeo = ax === 'y'
+              ? new THREE.BoxGeometry(0.14, spanLen, 0.14)
+              : (ax === 'x' ? new THREE.BoxGeometry(spanLen, 0.12, 0.14) : new THREE.BoxGeometry(0.14, 0.12, spanLen));
+            var rail = new THREE.Mesh(railGeo, MAT.brass);
+            var wfRail = b.walkFace || 'top';
+            var railOffX = wfRail === 'right' ? -0.42 : (wfRail === 'left' ? 0.42 : 0);
+            var railOffY = (ax === 'y' || wfRail === 'right' || wfRail === 'left' || wfRail === 'front' || wfRail === 'back') ? 0 : (wfRail === 'bottom' ? 0.42 : -0.42);
+            var railOffZ = wfRail === 'front' ? -0.42 : (wfRail === 'back' ? 0.42 : 0);
+            rail.position.set(
+              b.baseX + (ax === 'x' ? midStep : railOffX),
+              b.baseY + (ax === 'y' ? midStep : railOffY),
+              b.baseZ + (ax === 'z' ? midStep : railOffZ)
+            );
+            activeRoot.add(rail);
+          }
         }
 
         var cm = getColorMats(b.color);
-        var visual;
+        var visual = null;
+        var hasCustomSwitch = false;
 
-        if (b.role === 'goal') {
+        if (b.v4Style) {
+          visual = buildV4BlockVisual(b, v4Ctx);
+          if (visual) {
+            holder.add(visual);
+            if (b.role === 'goal') goalNodes.push(visual);
+            if (b.role === 'portal') portalNodes.push({ block: b, mesh: visual });
+            if (visual.userData && visual.userData.customSwitchPlate) {
+              switchNodes.push({ block: b, plate: visual.userData.customSwitchPlate, isCustomSun: true });
+              hasCustomSwitch = true;
+            }
+          }
+        }
+
+        if (!visual && b.role === 'goal') {
           visual = buildGoalPavilion();
           holder.add(visual);
           goalNodes.push(visual);
-        } else if (b.role === 'portal') {
+        } else if (!visual && b.role === 'portal') {
           visual = buildPortalBlock(b);
           holder.add(visual);
           portalNodes.push({ block: b, mesh: visual });
-        } else if (b.role === 'slider' || b.sliderId) {
+        } else if (!visual && (b.role === 'slider' || b.sliderId)) {
           var slAxis = b.sliderAxis || (sliderMap[b.sliderId] && sliderMap[b.sliderId].axis) || 'y';
           visual = buildSliderBlock(slAxis, b.walkFace || 'top');
           holder.add(visual);
-        } else if (b.role === 'pivot' || b.pivotId) {
+        } else if (!visual && (b.role === 'pivot' || b.pivotId)) {
           var pvDef = pivotMeta[b.pivotId] && pivotMeta[b.pivotId].pv;
           var isHub = pvDef && (b.baseX === pvDef.cx && b.baseY === (pvDef.cy || 0) && b.baseZ === pvDef.cz);
           visual = buildPivotBlock(isHub, pvDef ? pvDef.axis : 'y', b.mobiusDual, Boolean(b.origami || (pvDef && pvDef.origami)), b.walkFace || 'top');
           holder.add(visual);
-        } else if (b.stairDir) {
+        } else if (!visual && b.stairDir) {
           visual = b.escherStair ? buildEscherDualStair(cm.side, cm.top, b.stairDir) : buildStairBlock(cm.side, cm.top, b.stairDir);
           holder.add(visual);
-        } else if (b.decorStyle === 'colonnade') {
+        } else if (!visual && b.decorStyle === 'colonnade') {
           visual = buildArchPillar(cm.side, cm.top);
           holder.add(visual);
-        } else if (b.decorStyle === 'window') {
+        } else if (!visual && b.decorStyle === 'window') {
           visual = buildWindowBlock(cm.side, cm.top);
           holder.add(visual);
-        } else {
+        } else if (!visual) {
           // 模块 01：严格 0.994 柔圆基础方块
           addBox(holder, ENVELOPE.STATIC, 0.90, ENVELOPE.STATIC, 0, -0.05, 0, cm.side);
           addBox(holder, ENVELOPE.STATIC, 0.10, ENVELOPE.STATIC, 0, 0.45, 0, cm.top);
@@ -2144,7 +2196,7 @@ function createV4SceneKit() {
         }
 
         // 模块 12：平嵌太阳压力开关（高 0.032，自动适配全 6 面重力墙与倒影底面！）
-        if (b.role === 'switch') {
+        if (b.role === 'switch' && !hasCustomSwitch) {
           var swWf = b.walkFace || 'top';
           var swMount = new THREE.Group();
           if (swWf === 'bottom') swMount.rotation.x = Math.PI;
@@ -2184,10 +2236,21 @@ function createV4SceneKit() {
         }
 
         tagHits(holder, meta);
+
+        // V4 参数化附挂悬浮切面岩岛（加在 tagHits 之后，绝不抢占点击热区，且自动随 winGroups 合拢复原！）
+        if (b.v4Cfg && b.v4Cfg.island) {
+          holder.add(buildFacetedIsland(v4Ctx, b.v4Cfg.island));
+        }
+
         blockHolders[b.id] = { block: b, holder: holder, hiddenMix: b.visible ? 1 : 0 };
       }
 
       var framing = computeAutoFraming(activeRoot);
+      if (world.level && world.level.frustumScale) {
+        framing.frustumCfg.slim *= world.level.frustumScale;
+        framing.frustumCfg.mid *= world.level.frustumScale;
+        framing.frustumCfg.wide *= world.level.frustumScale;
+      }
       // 可选：在净空坐标放置真 3D 等距不可能几何体雕塑（彭罗斯三角 / 埃舍尔不可能方环），自动校验 4D 占用表绝不穿模！
       var paradoxSculpts = [];
       var pDecos = (world.level && world.level.paradoxDecos) || [];
@@ -2394,6 +2457,8 @@ function createV4SceneKit() {
         var active = Boolean(world.triggeredGroups && world.triggeredGroups[sn.block.switchGroup || 'default']);
         if (sn.isMobius) {
           sn.plate.position.y = active ? 0.014 : 0.028;
+        } else if (sn.isCustomSun) {
+          sn.plate.position.y = active ? 0.514 : 0.528;
         } else {
           sn.plate.position.y = active ? 0.506 : 0.520;
         }

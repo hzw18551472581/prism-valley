@@ -1,230 +1,170 @@
 // ============================================================================
-// 第 1 章：晨曦庭院（晨曦莫兰迪）— 精简蓝图库（每关 < 1KB）
+// 《视界几何》V4 · 第 1 章：晨曦莫兰迪（100% 全新参数化合成关卡，0 外部 GLB）
 // ============================================================================
-import geoEng from '../../core/engine/geoEngine.js';
-
 const ISO_PITCH = Math.atan(Math.SQRT1_2);
-
-function buildMobiusLevel4() {
-  const MOB_CFG = {
-    cx: 0, cy: 2.36, cz: 0,
-    R: 3.0, halfWidth: 0.52, thick: 0.28, twistPhase: 0,
-    gatePivotId: 'pv_mb', gateHitId: 'm2', gateU: Math.PI * 0.5, gateHalfSpan: 0.36
-  };
-  const mobBlocks = [];
-  const mobLinks = [];
-  const N = 16;
-  for (let k = 0; k < N; k++) {
-    const u = (k * Math.PI * 4) / N;
-    const sm = geoEng.sampleMobius(MOB_CFG, u);
-    const blk = {
-      id: 'm' + k,
-      x: Math.round(sm.pos.x),
-      y: Math.round(sm.pos.y),
-      z: Math.round(sm.pos.z),
-      mobiusU: u,
-      color: k < 8 ? 'cream' : 'sage'
-    };
-    if (k === 2 || k === 10) { blk.role = 'pivot'; blk.pivotId = 'pv_mb'; blk.mobiusGate = true; }
-    if (k === 13) { blk.role = 'switch'; blk.switchGroup = 'mobGate'; }
-    if (k === 14) { blk.hiddenGroup = 'mobGate'; }
-    mobBlocks.push(blk);
-  }
-  for (let k2 = 0; k2 < N; k2++) {
-    const next = (k2 + 1) % N;
-    const lk = { a: 'm' + k2, b: 'm' + next, kind: 'mobius' };
-    if (k2 === 1 || k2 === 2 || k2 === 9 || k2 === 10) lk.needPivot = { id: 'pv_mb', rots: [0] };
-    mobLinks.push(lk);
-  }
-  mobLinks.push({ a: 's', b: 'm0', kind: 'mobius' });
-
-  return {
-    id: 4,
-    chapterId: 1,
-    name: '莫比乌斯环殿',
-    tip: '咬合扭转环踏向反面，借双枢双印登临环心圣亭',
-    cameraMode: 'horizontal',
-    initView: 0,
-    initYaw: Math.PI / 4,
-    initPitch: ISO_PITCH,
-    parMoves: 12,
-    mobius: MOB_CFG,
-    links: mobLinks,
-    sliders: [
-      { id: 'sl_mb', axis: 'y', min: 0, max: 2, init: 0 }
-    ],
-    pivots: [
-      { id: 'pv_mb', axis: 'x', cx: 0, cy: 2.36, cz: 3.0, init: 3, mobiusGate: true },
-      { id: 'pv_sky', axis: 'y', cx: 2, cy: 6, cz: 5, init: 1 }
-    ],
-    winGroups: [
-      { ids: ['m_hi', 'p2a'], delta: [-2, -1.5, 2] },
-      { ids: ['g0', 'stg', 'g'], delta: [1, -1, 2], hasGoal: true }
-    ],
-    blocks: [
-      { id: 's',    x: 4, y: 2, z: 0,  role: 'start', color: 'cream' },
-      { id: 'dec1', x: 5, y: 2, z: 0,  color: 'sage', decorStyle: 'colonnade' },
-      { id: 'sl1',  x: 4, y: 2, z: 1,  role: 'slider', sliderId: 'sl_mb', color: 'terra' },
-      ...mobBlocks,
-      { id: 'sp1',  x: 2, y: 6, z: 4,  role: 'pivot', pivotId: 'pv_sky', color: 'sage', noPillar: true },
-      { id: 'sp2',  x: 2, y: 6, z: 5,  role: 'pivot', pivotId: 'pv_sky', color: 'sage', noPillar: true },
-      { id: 'sp3',  x: 2, y: 6, z: 6,  role: 'pivot', pivotId: 'pv_sky', color: 'sage', noPillar: true },
-      { id: 'sdec', x: 4, y: 6, z: 5,  color: 'cream', decorStyle: 'window', noPillar: true },
-      { id: 'swB',  x: 2, y: 6, z: 7,  role: 'switch', switchGroup: 'crownGate', color: 'terra', pointedBase: true },
-      { id: 'm_hi', x: 6, y: 6, z: -2, hiddenGroup: 'mobGate', color: 'sage', pointedBase: true },
-      { id: 'p2a',  x: 6, y: 6, z: -3, role: 'portal', portalId: 'p2', portalLockGroup: 'mobGate', color: 'cream', pointedBase: true },
-      { id: 'p2b',  x: -1, y: 6, z: 0, role: 'portal', portalId: 'p2', portalLockGroup: 'mobGate', color: 'cream', pointedBase: true },
-      { id: 'h_fin',x: -1, y: 6, z: -1, hiddenGroup: 'crownGate', color: 'sage', noPillar: true },
-      { id: 'g0',   x: -2, y: 7, z: -3, color: 'cream', pointedBase: true },
-      { id: 'stg',  x: -1, y: 8, z: -3, stairDir: 'x+', escherStair: true, color: 'terra' },
-      { id: 'g',    x: 0,  y: 8, z: -3, role: 'goal', color: 'cream', pointedBase: true }
-    ]
-  };
-}
 
 export const CHAPTER_1 = {
   id: 1,
   key: 'dawn_courtyard',
-  name: '晨曦庭院',
+  name: '晨曦莫兰迪',
   styleId: 'dawn',
-  desc: '彭罗斯回廊 · 悬臂转轴 · 垂直载梯 · 玫瑰传送门',
+  desc: '浮空岩岛 · 罗马拱廊 · 三点滑拱 · 四针转桥 · 八瓣星穹',
   levels: [
     {
       id: 1,
       chapterId: 1,
-      name: '视界初启',
-      tip: '辨虚实断桥，巧借视界跨层登星亭',
+      name: '晨曦拱庭',
+      tip: '推滑拱、转玉臂，借光影错落登星穹',
       cameraMode: 'horizontal',
       initView: 2,
       initYaw: 2 * Math.PI / 2 + Math.PI / 4,
       initPitch: ISO_PITCH,
-      parMoves: 9,
+      frustumScale: 0.84,
+      parMoves: 8,
       sliders: [
-        { id: 'sl1_v', axis: 'y', min: 0, max: 2, init: 0 }
+        { id: 'sl_arch', axis: 'z', min: 0, max: 2, init: 1 }
       ],
       pivots: [
-        { id: 'pv1', axis: 'y', cx: -2, cy: 0, cz: 1, init: 3 }
+        { id: 'pv_crank', axis: 'y', cx: 1, cy: 2, cz: 4, init: 1 }
       ],
       winGroups: [
-        { ids: ['m1', 'p2a'], delta: [-1, -1.5, -2] },
-        { ids: ['p2b', 'stg', 'g'], delta: [-1.5, -1, 1.5], hasGoal: true }
+        // 右上观星台与切面岩岛向左下平滑合拢，无缝接驳青玉转桥末端 (0,2,4)
+        { ids: ['obs0', 'st_obs1', 'st_obs2', 'sw1', 'p2a'], delta: [1, -1, -1] },
+        // 左上玫瑰传送门浮岩向八瓣穹顶星亭无缝拼合，还原完整晨曦圣殿
+        { ids: ['p2b', 'h_sky'], delta: [1, 1, 1] }
       ],
       blocks: [
-        { id: 's',    x: 0,  y: 0, z: 1,  role: 'start', color: 'cream', noPillar: true },
-        { id: 'a1',   x: -1, y: 0, z: 1,  role: 'pivot', pivotId: 'pv1', color: 'sage', noPillar: true },
-        { id: 'a2',   x: -2, y: 0, z: 1,  role: 'pivot', pivotId: 'pv1', color: 'sage', noPillar: true },
-        { id: 'a3',   x: -3, y: 0, z: 1,  role: 'pivot', pivotId: 'pv1', color: 'sage', noPillar: true },
-        { id: 'a4',   x: -4, y: 0, z: 1,  color: 'cream', noPillar: true },
-        { id: 'v1',   x: -5, y: 0, z: 1,  color: 'cream', noPillar: true },
-        { id: 'dec1', x: -2, y: 0, z: -1, color: 'sage', decorStyle: 'colonnade', noPillar: true },
-        { id: 'dec2', x: -2, y: 0, z: -2, color: 'cream', decorStyle: 'window', noPillar: true },
-        { id: 'l2_1', x: -5, y: 1, z: 1,  walkable: false, color: 'cream', decorStyle: 'colonnade', noPillar: true },
-        { id: 'l2_2', x: -5, y: 2, z: 1,  walkable: false, color: 'sage',  decorStyle: 'window', noPillar: true },
-        { id: 'l2_3', x: -5, y: 3, z: 1,  walkable: false, color: 'cream', decorStyle: 'colonnade', noPillar: true },
-        { id: 'v2',   x: -5, y: 4, z: 1,  role: 'switch', switchGroup: 'lv1Gate', color: 'terra', noPillar: true },
-        { id: 'c1',   x: -5, y: 4, z: 0,  color: 'sage', noPillar: true },
-        { id: 'c2',   x: -5, y: 4, z: -1, color: 'sage', noPillar: true },
-        { id: 'c3',   x: -5, y: 4, z: -2, color: 'sage', noPillar: true },
-        { id: 'c4',   x: -5, y: 4, z: -3, color: 'sage', noPillar: true },
-        { id: 'sl1',  x: -5, y: 0, z: 2,  role: 'slider', sliderId: 'sl1_v', color: 'terra' },
-        { id: 'm1',   x: -3, y: 4, z: 5,  hiddenGroup: 'lv1Gate', color: 'sage' },
-        { id: 'p2a',  x: -3, y: 4, z: 6,  role: 'portal', portalId: 'p2', portalLockGroup: 'lv1Gate', color: 'cream' },
-        { id: 'p2b',  x: 0,  y: 4, z: -3, role: 'portal', portalId: 'p2', portalLockGroup: 'lv1Gate', color: 'cream' },
-        { id: 'stg',  x: 0,  y: 5, z: -4, stairDir: 'z-', escherStair: true, color: 'terra' },
-        { id: 'g',    x: 0,  y: 5, z: -5, role: 'goal', color: 'cream' }
+        // === 1. 左下/正前起点庭院（暖光拱窗残垣 + 主浮空切面岩岛 + 中庭阶梯） ===
+        {
+          id: 's', x: 0, y: 0, z: 0, role: 'start', color: 'cream', noPillar: true,
+          v4Style: 'startAlcove',
+          v4Cfg: {
+            island: {
+              radiusX: 2.55, radiusZ: 2.35, depth: 3.15, sides: 10, seed: 17,
+              offset: [1.35, -0.50, 1.25],
+              outcrops: [
+                { rx: 1.25, rz: 1.35, depth: 2.15, offset: [2.25, -0.45, 2.25] },
+                { rx: 1.25, rz: 1.15, depth: 1.85, offset: [1.85, -0.42, -0.85] }
+              ]
+            }
+          }
+        },
+        {
+          id: 's_w', x: 0, y: 0, z: 1, color: 'cream', noPillar: true,
+          v4Style: 'startAlcove',
+          v4Cfg: { ruinWall: true, wallSide: '-x' }
+        },
+        { id: 'st_c',  x: 0, y: 1, z: 2, stairDir: 'z+', color: 'cream', noPillar: true },
+        { id: 'dec_c', x: 0, y: 1, z: 3, color: 'cream', noPillar: true },
+
+        // === 2. 左下罗马柱廊观景台（盆栽橄榄树 + 罗马双拱立面 + 暖光提灯拱门） ===
+        { id: 'st_l1', x: 1, y: 1, z: 0, stairDir: 'x+', color: 'cream', noPillar: true },
+        {
+          id: 'bal1', x: 2, y: 1, z: 0, color: 'cream', noPillar: true,
+          v4Style: 'colonnadeBalcony',
+          v4Cfg: {
+            underArch: true,
+            underArchFace: '-z',
+            balustrades: ['-z'],
+            pottedTree: true,
+            treePos: [-0.34, 0.50, 0.34]
+          }
+        },
+        { id: 'st_l2', x: 3, y: 2, z: 0, stairDir: 'x+', color: 'cream', noPillar: true },
+        {
+          id: 'lan', x: 4, y: 2, z: 0, color: 'cream', noPillar: true,
+          v4Style: 'colonnadeBalcony',
+          v4Cfg: {
+            underArch: true,
+            underArchFace: '-z',
+            balustrades: ['+x'],
+            lanternArch: true,
+            archAxis: 'z',
+            archOffset: -0.26
+          }
+        },
+
+        // === 3. 中左「三圆点蜜桃滑拱桥」（内嵌双黄铜滑轨，初始停于导轨中段 init:1） ===
+        {
+          id: 'sl1', x: 4, y: 2, z: 1, role: 'slider', sliderId: 'sl_arch', color: 'terra', noPillar: true,
+          v4Style: 'slidingArch',
+          v4Cfg: { axis: 'z' }
+        },
+
+        // === 4. 中央「双层罗马柱廊拱塔」（下层四向真镂空罗马拱 + 上层通透观景廊亭） ===
+        { id: 'tw_b0', x: 4, y: 0, z: 4, walkable: false, color: 'cream', noPillar: true },
+        {
+          id: 'tw_lo', x: 4, y: 1, z: 4, walkable: false, color: 'cream', noPillar: true,
+          v4Style: 'archTowerBay',
+          v4Cfg: { tier: 'lower' }
+        },
+        {
+          id: 'tw_hi', x: 4, y: 2, z: 4, color: 'cream', noPillar: true,
+          v4Style: 'archTowerBay',
+          v4Cfg: { tier: 'upper', balustrades: ['+x', '+z'] }
+        },
+        { id: 'tw_c',  x: 3, y: 2, z: 4, color: 'sage', noPillar: true },
+
+        // === 5. 中右「青玉悬臂砌石转桥 + 鎏金四针手摇转轮」 ===
+        {
+          id: 'pv_a', x: 2, y: 2, z: 4, role: 'pivot', pivotId: 'pv_crank', color: 'sage', noPillar: true,
+          v4Style: 'crankBridge',
+          v4Cfg: { corbel: true }
+        },
+        {
+          id: 'pv_h', x: 1, y: 2, z: 4, role: 'pivot', pivotId: 'pv_crank', color: 'sage', noPillar: true,
+          v4Style: 'crankBridge',
+          v4Cfg: { isHub: true, corbel: true }
+        },
+        {
+          id: 'pv_b', x: 0, y: 2, z: 4, role: 'pivot', pivotId: 'pv_crank', color: 'sage', noPillar: true,
+          v4Style: 'crankBridge',
+          v4Cfg: { corbel: true, crankWheel: true, crankFace: '-x' }
+        },
+
+        // === 6. 右上「蜜桃双级大阶梯 + 栏杆日印观星台 + 休眠玫瑰菱形传送门 A」 ===
+        {
+          id: 'obs0', x: -2, y: 3, z: 5, color: 'terra', noPillar: true,
+          v4Cfg: {
+            island: { radiusX: 1.45, radiusZ: 1.55, depth: 2.35, sides: 8, seed: 42, offset: [0.35, -0.48, 1.45] }
+          }
+        },
+        { id: 'st_obs1', x: -2, y: 4, z: 6, stairDir: 'z+', color: 'terra', noPillar: true },
+        { id: 'st_obs2', x: -2, y: 5, z: 7, stairDir: 'z+', color: 'terra', noPillar: true },
+        {
+          id: 'sw1', x: -2, y: 5, z: 8, role: 'switch', switchGroup: 'sunGate', color: 'terra', noPillar: true,
+          v4Style: 'sunObservatory',
+          v4Cfg: { sunSeal: true, balustrades: ['-x', '+z'] }
+        },
+        {
+          id: 'p2a', x: -1, y: 5, z: 8, role: 'portal', portalId: 'p2', portalLockGroup: 'sunGate', color: 'cream', noPillar: true,
+          v4Style: 'rosePortal',
+          v4Cfg: { portalDir: '+z', topColor: 'terra', balustrades: ['+x'] }
+        },
+
+        // === 7. 左上浮空孤岛「玫瑰传送门 B + 隐藏星桥 + 珊瑚阶梯 + 六柱八瓣薄荷玉穹顶星亭」 ===
+        {
+          id: 'p2b', x: 3, y: 6, z: -3, role: 'portal', portalId: 'p2', portalLockGroup: 'sunGate', color: 'cream', noPillar: true,
+          v4Style: 'rosePortal',
+          v4Cfg: {
+            portalDir: '-z',
+            island: { radiusX: 1.15, radiusZ: 1.25, depth: 1.80, sides: 8, seed: 73, offset: [0.0, -0.50, 0.35] }
+          }
+        },
+        { id: 'h_sky', x: 3, y: 6, z: -2, hiddenGroup: 'sunGate', color: 'sage', noPillar: true },
+        {
+          id: 'g0', x: 4, y: 7, z: 0, color: 'cream', noPillar: true,
+          v4Cfg: {
+            island: { radiusX: 1.45, radiusZ: 1.65, depth: 2.25, sides: 9, seed: 91, offset: [0.0, -0.45, 1.15] }
+          }
+        },
+        { id: 'st_g', x: 4, y: 8, z: 1, stairDir: 'z+', color: 'terra', noPillar: true },
+        {
+          id: 'g', x: 4, y: 8, z: 2, role: 'goal', color: 'cream', noPillar: true,
+          v4Style: 'ribbedCupola',
+          v4Cfg: { columns: 6, ribs: 8 }
+        }
       ]
-    },
-    {
-      id: 2,
-      chapterId: 1,
-      name: '折光双门',
-      tip: '双门映虚实，借折桥与滑台跨镜登顶',
-      cameraMode: 'horizontal',
-      initView: 3,
-      initYaw: 3 * Math.PI / 2 + Math.PI / 4,
-      initPitch: ISO_PITCH,
-      parMoves: 10,
-      sliders: [
-        { id: 'sl2_x', axis: 'x', min: 0, max: 2, init: 0 }
-      ],
-      pivots: [
-        { id: 'pv2_fold', axis: 'x', cx: 0, cy: 0, cz: -1, init: 1, toggleRots: [1, 0], isOrigami: true }
-      ],
-      winGroups: [
-        { ids: ['p1b', 'e1', 'st1', 'sw1', 'h1'], delta: [-2, -1, 0] },
-        { ids: ['p2b', 'w1'], delta: [3, -1, 0] },
-        { ids: ['g0', 'stg', 'g'], delta: [0, -2, -1], hasGoal: true }
-      ],
-      blocks: [
-        { id: 's',    x: 0,  y: 0, z: 2,  role: 'start', color: 'cream' },
-        { id: 'a0',   x: 0,  y: 0, z: 1,  color: 'cream' },
-        { id: 'a1',   x: 0,  y: 0, z: 0,  color: 'cream' },
-        { id: 'dec1', x: 1,  y: 0, z: 1,  color: 'sage', decorStyle: 'colonnade' },
-        { id: 'dec2', x: 2,  y: 0, z: 1,  color: 'cream', decorStyle: 'window' },
-        { id: 'pvh',  x: 0,  y: 0, z: -1, role: 'pivot', pivotId: 'pv2_fold', color: 'sage', isOrigami: true },
-        { id: 'pva',  x: 0,  y: 0, z: -2, role: 'pivot', pivotId: 'pv2_fold', color: 'sage', isOrigami: true },
-        { id: 'b1',   x: 0,  y: 0, z: -3, color: 'cream', decorStyle: 'colonnade' },
-        { id: 'sl1',  x: -4, y: 2, z: -6, role: 'slider', sliderId: 'sl2_x', color: 'terra' },
-        { id: 'p1a',  x: -5, y: 2, z: -6, role: 'portal', portalId: 'p1', color: 'sage' },
-        { id: 'p1b',  x: 5,  y: 1, z: 0,  role: 'portal', portalId: 'p1', color: 'sage' },
-        { id: 'e1',   x: 5,  y: 1, z: -1, color: 'cream', decorStyle: 'colonnade' },
-        { id: 'st1',  x: 5,  y: 2, z: -2, stairDir: 'z-', color: 'terra' },
-        { id: 'sw1',  x: 5,  y: 2, z: -3, role: 'switch', switchGroup: 'lv2Gate', color: 'terra' },
-        { id: 'h1',   x: 4,  y: 2, z: -3, hiddenGroup: 'lv2Gate', color: 'sage' },
-        { id: 'p2a',  x: 1,  y: 4, z: -1, role: 'portal', portalId: 'p2', portalLockGroup: 'lv2Gate', color: 'cream' },
-        { id: 'p2b',  x: -6, y: 2, z: 0,  role: 'portal', portalId: 'p2', portalLockGroup: 'lv2Gate', color: 'cream' },
-        { id: 'w1',   x: -5, y: 2, z: 0,  color: 'sage', decorStyle: 'window' },
-        { id: 'g0',   x: -2, y: 4, z: 2,  color: 'cream' },
-        { id: 'stg',  x: -1, y: 5, z: 2,  stairDir: 'x+', escherStair: true, color: 'terra' },
-        { id: 'g',    x: 0,  y: 5, z: 2,  role: 'goal', color: 'cream' }
-      ]
-    },
-    {
-      id: 3,
-      chapterId: 1,
-      name: '镜影双界',
-      tip: '入水寻倒影，借双界机关步步登星穹',
-      cameraMode: 'horizontal',
-      initView: 0,
-      initYaw: 0 * Math.PI / 2 + Math.PI / 4,
-      initPitch: ISO_PITCH,
-      parMoves: 11,
-      mirrorWaterY: 0.5,
-      sliders: [
-        { id: 'sl3_v', axis: 'y', min: 0, max: 2, init: 0 }
-      ],
-      pivots: [
-        { id: 'pv3_mir', axis: 'y', cx: 0, cy: -1, cz: -1, init: 1 }
-      ],
-      winGroups: [
-        { ids: ['p1a'], delta: [2, -2, -1] },
-        { ids: ['u1', 'swB'], delta: [-1, -2, 2] },
-        { ids: ['hu1', 'stg', 'g'], delta: [1, -3, 2], hasGoal: true }
-      ],
-      blocks: [
-        { id: 's',    x: 0,  y: 2,  z: 2,  role: 'start', color: 'cream' },
-        { id: 'a1',   x: 0,  y: 2,  z: 1,  color: 'cream', decorStyle: 'colonnade' },
-        { id: 'dec1', x: -1, y: 2,  z: 2,  color: 'sage', decorStyle: 'window' },
-        { id: 'dec2', x: -2, y: 2,  z: 2,  color: 'cream', decorStyle: 'colonnade' },
-        { id: 'p1a',  x: -3, y: 4,  z: 3,  role: 'portal', portalId: 'p1', color: 'sage' },
-        { id: 'p1b',  x: 0,  y: -1, z: 2,  walkFace: 'bottom', mirrorWalk: true, role: 'portal', portalId: 'p1', color: 'sage', noPillar: true },
-        { id: 'm0',   x: 0,  y: -1, z: 1,  walkFace: 'bottom', mirrorWalk: true, color: 'sage', noPillar: true },
-        { id: 'mp1',  x: 0,  y: -1, z: 0,  walkFace: 'bottom', mirrorWalk: true, role: 'pivot', pivotId: 'pv3_mir', color: 'sage', noPillar: true },
-        { id: 'mp2',  x: 0,  y: -1, z: -1, walkFace: 'bottom', mirrorWalk: true, role: 'pivot', pivotId: 'pv3_mir', color: 'sage', noPillar: true },
-        { id: 'mp3',  x: 0,  y: -1, z: -2, walkFace: 'bottom', mirrorWalk: true, role: 'pivot', pivotId: 'pv3_mir', color: 'sage', noPillar: true },
-        { id: 'mdec', x: -2, y: -1, z: -1, walkFace: 'bottom', mirrorWalk: true, color: 'cream', noPillar: true },
-        { id: 'swA',  x: 0,  y: -1, z: -3, walkFace: 'bottom', mirrorWalk: true, role: 'switch', switchGroup: 'mirGate', color: 'terra', noPillar: true },
-        { id: 'hm1',  x: 1,  y: -1, z: -3, walkFace: 'bottom', mirrorWalk: true, hiddenGroup: 'mirGate', color: 'sage', noPillar: true },
-        { id: 'p3a',  x: 2,  y: -1, z: -3, walkFace: 'bottom', mirrorWalk: true, role: 'portal', portalId: 'p3', portalLockGroup: 'mirGate', color: 'slate', noPillar: true },
-        { id: 'p3b',  x: 4,  y: 2,  z: -1, role: 'portal', portalId: 'p3', portalLockGroup: 'mirGate', color: 'slate' },
-        { id: 'sl1',  x: 4,  y: 2,  z: -2, role: 'slider', sliderId: 'sl3_v', color: 'terra' },
-        { id: 'u1',   x: 5,  y: 4,  z: -4, color: 'cream', decorStyle: 'colonnade' },
-        { id: 'swB',  x: 5,  y: 4,  z: -5, role: 'switch', switchGroup: 'skyCrown', color: 'terra' },
-        { id: 'hu1',  x: 1,  y: 6,  z: -4, hiddenGroup: 'skyCrown', color: 'sage' },
-        { id: 'stg',  x: 0,  y: 7,  z: -4, stairDir: 'x-', escherStair: true, color: 'terra' },
-        { id: 'g',    x: -1, y: 7,  z: -4, role: 'goal', color: 'cream' }
-      ]
-    },
-    buildMobiusLevel4()
+    }
   ]
 };
