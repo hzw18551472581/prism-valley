@@ -57,27 +57,27 @@ function createV4SceneKit() {
       cloudTint: 'rgba(255, 250, 244, 0.86)',
       sunTint: 'rgba(255, 252, 236, 0.92)',
       stars: false,
-      hemiSky: 0xfff5e6,
-      hemiGnd: 0xbda0b4,
-      hemiInt: 0.54,
-      sunCol: 0xffe8c6,
-      sunInt: 1.14,
-      fillCol: 0xffd6b0,
-      fillInt: 0.24,
-      rimCol: 0xb6d4f8,
-      rimInt: 0.18,
-      exposure: 0.88,
+      hemiSky: 0xe8f4ff,
+      hemiGnd: 0xc69e94,
+      hemiInt: 0.42,
+      sunCol: 0xffe9c8,
+      sunInt: 1.34,
+      fillCol: 0xd0e2fa,
+      fillInt: 0.16,
+      rimCol: 0xfff0d4,
+      rimInt: 0.34,
+      exposure: 0.92,
       palette: {
-        cream: ['#efe0c6', '#e3cca9', '#d4b890'],
-        creamTop: ['#f8ecd6', '#ebd8b8'],
-        sage: ['#c2ead8', '#a1d8c0', '#83c2a8'],
-        sageTop: ['#e2f8ed', '#c2ead8'],
-        terra: ['#e68262', '#d66e4f', '#be5a3e'],
-        terraTop: ['#f09576', '#e27b5c'],
+        cream: ['#f2e4cc', '#e4ceb0', '#d3b893'],
+        creamTop: ['#fbf1de', '#eddbb9'],
+        sage: ['#bce3d2', '#9cd2bc', '#7fb9a1'],
+        sageTop: ['#dcf4e8', '#bce2d1'],
+        terra: ['#ea8c6d', '#da7657', '#c26043'],
+        terraTop: ['#f5a284', '#e58667'],
         slate: ['#9890c2', '#827aae', '#6c6498'],
-        gold: 0xf4c444,
-        brass: 0xdca43c,
-        winGlow: 0xffe68a,
+        gold: 0xf6c94c,
+        brass: 0xd8a33a,
+        winGlow: 0xffea96,
         winEmissive: 0xffb83c,
         woodGrain: false,
         goldTrim: false,
@@ -419,25 +419,26 @@ function createV4SceneKit() {
     var scene = new THREE.Scene();
     var camera = new THREE.OrthographicCamera(-6, 6, 6, -6, -48, 96);
 
-    // 动态晨曦柔光布光（随视角同步偏移，保证旋转时柔影流畅扫过建筑）
-    var hemiLight = new THREE.HemisphereLight(0xfff5e6, 0xbda0b4, 1.38);
+    // 动态晨曦柔光布光（C4D / Octane 三色调明暗层次 + 柔和暖影，随视角平滑流转）
+    var hemiLight = new THREE.HemisphereLight(0xe8f4ff, 0xc69e94, 1.07);
     scene.add(hemiLight);
-    var ambLight = new THREE.AmbientLight(0xffeedc, 0.22);
+    var ambLight = new THREE.AmbientLight(0xfff0df, 0.08);
     scene.add(ambLight);
 
-    var sunLight = new THREE.DirectionalLight(0xffe8c6, 2.75);
+    var sunLight = new THREE.DirectionalLight(0xffe9c8, 3.25);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.width = shadowMapRes;
-    sunLight.shadow.mapSize.height = shadowMapRes;
+    var hiShadowRes = isLowEnd ? 1024 : 2048;
+    sunLight.shadow.mapSize.width = hiShadowRes;
+    sunLight.shadow.mapSize.height = hiShadowRes;
     sunLight.shadow.camera.near = 1;
     sunLight.shadow.camera.far = 64;
-    sunLight.shadow.camera.left = -14;
-    sunLight.shadow.camera.right = 14;
-    sunLight.shadow.camera.top = 14;
-    sunLight.shadow.camera.bottom = -14;
-    sunLight.shadow.bias = -0.0005;
-    sunLight.shadow.normalBias = 0.030;
-    sunLight.shadow.radius = isLowEnd ? 4.5 : 7.2;
+    sunLight.shadow.camera.left = -11.5;
+    sunLight.shadow.camera.right = 11.5;
+    sunLight.shadow.camera.top = 11.5;
+    sunLight.shadow.camera.bottom = -11.5;
+    sunLight.shadow.bias = -0.00035;
+    sunLight.shadow.normalBias = 0.022;
+    sunLight.shadow.radius = isLowEnd ? 3.5 : 5.2;
     scene.add(sunLight);
     scene.add(sunLight.target);
 
@@ -461,21 +462,23 @@ function createV4SceneKit() {
 
     function syncSunToCameraFrame(c, rightV, upV, towardCamV) {
       if (!c) return;
-      // 始终锁定在屏幕右上方天穹方位（随垂直 180° 翻转与水平 360° 旋转全程无奇点丝滑过渡！）
+      // 主键光锁定在屏幕左上方清晨天穹（雕刻出清晰三面明暗与柔和斜向暖影！）
       sunLight.target.position.copy(c);
       sunLight.position.copy(c)
-        .addScaledVector(rightV, 11.5)
-        .addScaledVector(upV, 15.0)
-        .addScaledVector(towardCamV, 10.5);
+        .addScaledVector(rightV, -10.5)
+        .addScaledVector(upV, 14.8)
+        .addScaledVector(towardCamV, 9.5);
       sunLight.target.updateMatrixWorld();
+      // 右侧冷天光柔和补光（让受光面暖、背光面清透不发灰）
       warmFill.position.copy(c)
-        .addScaledVector(rightV, -12.0)
-        .addScaledVector(upV, 5.5)
-        .addScaledVector(towardCamV, 8.0);
+        .addScaledVector(rightV, 12.5)
+        .addScaledVector(upV, 5.2)
+        .addScaledVector(towardCamV, 7.5);
+      // 背后高位柔金轮廓光（勾勒穹顶、罗马柱与小巫师的 OC 黏土边缘高光！）
       rimLight.position.copy(c)
-        .addScaledVector(rightV, -6.0)
-        .addScaledVector(upV, 10.0)
-        .addScaledVector(towardCamV, -13.0);
+        .addScaledVector(rightV, 5.5)
+        .addScaledVector(upV, 11.0)
+        .addScaledVector(towardCamV, -12.5);
     }
 
     // -----------------------------------------------------------------------
@@ -515,9 +518,9 @@ function createV4SceneKit() {
       }
     }
 
-    function paintClayTexture(stops, isWood, isMarble, goldBorder) {
+    function paintClayTexture(stops, isWood, isMarble, goldBorder, surfaceKind) {
       return makeTexture(256, function (ctx, s) {
-        var g = ctx.createLinearGradient(0, 0, s * 0.4, s);
+        var g = ctx.createLinearGradient(0, 0, s * 0.45, s);
         g.addColorStop(0, stops[0]);
         if (stops.length >= 3) {
           g.addColorStop(0.55, stops[1]);
@@ -527,9 +530,56 @@ function createV4SceneKit() {
         }
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, s, s);
-        paintSoftNoise(ctx, s, 90, 'rgba(255,255,250,0.06)', 'rgba(110,88,72,0.035)');
+
+        // 细腻瓷泥云斑与微矿物颗粒（柔和 OC 软黏土手作肌理）
+        paintSoftNoise(ctx, s, 120, 'rgba(255,254,248,0.085)', 'rgba(116,84,64,0.048)');
+        for (var sp = 0; sp < 420; sp++) {
+          var sx = ((sp * 91.73 + 0.17) % 1) * s;
+          var sy = ((sp * 57.31 + 0.41) % 1) * s;
+          ctx.fillStyle = (sp % 3 === 0) ? 'rgba(255,255,250,0.12)' : 'rgba(128,96,76,0.065)';
+          ctx.fillRect(sx, sy, 1.5, 1.5);
+        }
+
+        // 手工雕刻建筑石砌与庭院石板缝（按材质槽位精细区分质感！）
+        if (surfaceKind === 'flagstone' && !isWood) {
+          // 庭院 2x2 错缝奶油石板地砖（浅暖缝线 + 柔和内倒角亮边）
+          ctx.strokeStyle = 'rgba(132, 98, 72, 0.17)';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(0, s * 0.5); ctx.lineTo(s, s * 0.5);
+          ctx.moveTo(s * 0.5, 0); ctx.lineTo(s * 0.5, s * 0.5);
+          ctx.moveTo(s * 0.25, s * 0.5); ctx.lineTo(s * 0.25, s);
+          ctx.moveTo(s * 0.75, s * 0.5); ctx.lineTo(s * 0.75, s);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(255, 252, 244, 0.28)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(0, s * 0.5 + 2); ctx.lineTo(s, s * 0.5 + 2);
+          ctx.moveTo(s * 0.5 + 2, 0); ctx.lineTo(s * 0.5 + 2, s * 0.5);
+          ctx.stroke();
+        } else if ((surfaceKind === 'ashlar' || surfaceKind === 'masonry') && !isWood) {
+          // 经典柔和块石砌缝（立面砖石层次 + 顶部微高光棱边）
+          var rows = surfaceKind === 'masonry' ? 3 : 2;
+          var rowH = s / rows;
+          for (var r = 0; r < rows; r++) {
+            var yLine = r * rowH;
+            if (r > 0) {
+              ctx.strokeStyle = surfaceKind === 'masonry' ? 'rgba(66, 118, 98, 0.22)' : 'rgba(136, 102, 74, 0.14)';
+              ctx.lineWidth = 2.0;
+              ctx.beginPath(); ctx.moveTo(0, yLine); ctx.lineTo(s, yLine); ctx.stroke();
+              ctx.strokeStyle = 'rgba(255, 255, 250, 0.24)';
+              ctx.lineWidth = 1.2;
+              ctx.beginPath(); ctx.moveTo(0, yLine + 2); ctx.lineTo(s, yLine + 2); ctx.stroke();
+            }
+            var jx = (r % 2 === 0) ? s * 0.5 : s * 0.28;
+            ctx.strokeStyle = surfaceKind === 'masonry' ? 'rgba(66, 118, 98, 0.18)' : 'rgba(136, 102, 74, 0.12)';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.moveTo(jx, yLine); ctx.lineTo(jx, yLine + rowH); ctx.stroke();
+          }
+        }
+
         if (isWood) {
-          ctx.strokeStyle = 'rgba(128, 82, 46, 0.14)';
+          ctx.strokeStyle = 'rgba(128, 82, 46, 0.16)';
           ctx.lineWidth = 2;
           for (var wy = 14; wy < s; wy += 18) {
             ctx.beginPath();
@@ -540,16 +590,30 @@ function createV4SceneKit() {
         }
         if (isMarble) {
           ctx.lineCap = 'round';
-          for (var mi = 0; mi < 7; mi++) {
-            var y0 = (mi / 7) * s + 12;
+          for (var mi = 0; mi < 6; mi++) {
+            var y0 = (mi / 6) * s + 16;
             ctx.beginPath();
             ctx.moveTo(-12, y0);
-            ctx.bezierCurveTo(s * 0.3, y0 + 28 * ((mi % 2) ? 1 : -1), s * 0.7, y0 - 24 * ((mi % 2) ? 1 : -1), s + 12, y0 + 10);
-            ctx.strokeStyle = mi % 2 === 0 ? 'rgba(255,255,255,0.40)' : 'rgba(66,130,112,0.14)';
-            ctx.lineWidth = mi % 2 === 0 ? 7 : 3;
+            ctx.bezierCurveTo(s * 0.3, y0 + 24 * ((mi % 2) ? 1 : -1), s * 0.7, y0 - 20 * ((mi % 2) ? 1 : -1), s + 12, y0 + 8);
+            ctx.strokeStyle = mi % 2 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(62,126,108,0.12)';
+            ctx.lineWidth = mi % 2 === 0 ? 5 : 2.5;
             ctx.stroke();
           }
         }
+
+        // 模拟 C4D 烘焙曲率边缘柔光 + 接缝微暖环境遮蔽（让每块积木接缝立现立体厚度！）
+        var edgeAo = ctx.createRadialGradient(s * 0.5, s * 0.5, s * 0.28, s * 0.5, s * 0.5, s * 0.74);
+        edgeAo.addColorStop(0, 'rgba(255, 252, 245, 0.05)');
+        edgeAo.addColorStop(0.75, 'rgba(120, 86, 62, 0.0)');
+        edgeAo.addColorStop(1, 'rgba(112, 78, 56, 0.14)');
+        ctx.fillStyle = edgeAo;
+        ctx.fillRect(0, 0, s, s);
+
+        // 柔和边缘微高光线（倒角边缘受光感）
+        ctx.strokeStyle = 'rgba(255, 253, 248, 0.22)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(4, 4, s - 8, s - 8);
+
         if (goldBorder) {
           ctx.strokeStyle = 'rgba(226, 184, 82, 0.68)';
           ctx.lineWidth = 5;
@@ -558,11 +622,54 @@ function createV4SceneKit() {
       });
     }
 
-    var texBump = makeTexture(128, function (ctx, s) {
+    var texBump = makeTexture(256, function (ctx, s) {
       ctx.fillStyle = '#808080';
       ctx.fillRect(0, 0, s, s);
-      paintSoftNoise(ctx, s, 110, 'rgba(182,182,182,0.06)', 'rgba(84,84,84,0.06)');
+      paintSoftNoise(ctx, s, 180, 'rgba(205,205,205,0.09)', 'rgba(62,62,62,0.09)');
+      for (var bi = 0; bi < 650; bi++) {
+        var bx = ((bi * 67.19 + 0.11) % 1) * s;
+        var by = ((bi * 39.47 + 0.29) % 1) * s;
+        ctx.fillStyle = (bi % 2 === 0) ? 'rgba(224,224,224,0.14)' : 'rgba(54,54,54,0.14)';
+        ctx.fillRect(bx, by, 2, 2);
+      }
     }, true);
+
+    // 轻量零包体 OC 软黏土瓷釉 / 缎面鎏金 Shader 增强器（在 ACES 色调映射前的线性 HDR 空间注入！）
+    function enhanceOCMaterial(mat, mode) {
+      mat.onBeforeCompile = function (shader) {
+        if (mode === 'metal') {
+          // 缎面鎏金 / 拉丝黄铜：解析晨曦摄影棚三段式柔光箱环境反射（无需重型 PMREM！）
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <opaque_fragment>',
+            'vec3 ocV = normalize( vViewPosition );\n' +
+            'vec3 ocR = reflect( -ocV, normal );\n' +
+            'float ocNdv = clamp( dot( normal, ocV ), 0.0, 1.0 );\n' +
+            'float ocFres = mix( 0.30, 0.92, pow( 1.0 - ocNdv, 2.8 ) );\n' +
+            'float ocSkyT = clamp( ocR.y * 0.5 + 0.5, 0.0, 1.0 );\n' +
+            'vec3 ocEnv = mix( vec3( 0.42, 0.28, 0.18 ), vec3( 0.92, 0.95, 1.04 ), ocSkyT );\n' +
+            'ocEnv += vec3( 1.15, 0.96, 0.72 ) * pow( 1.0 - abs( ocR.y ), 4.0 ) * 0.45;\n' +
+            'float ocBox = smoothstep( 0.58, 0.95, dot( ocR, normalize( vec3( -0.45, 0.72, 0.52 ) ) ) );\n' +
+            'ocEnv += vec3( 1.35, 1.22, 0.98 ) * ocBox * 0.75;\n' +
+            'outgoingLight += diffuseColor.rgb * ocEnv * ocFres * 0.62;\n' +
+            '#include <opaque_fragment>'
+          );
+        } else {
+          // OC 软黏土瓷釉：柔和丝绒菲涅尔边光 + 暖杏阴影漫反射回弹（消除生硬塑料与发灰暗部！）
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <opaque_fragment>',
+            'vec3 ocV = normalize( vViewPosition );\n' +
+            'float ocNdv = clamp( dot( normal, ocV ), 0.0, 1.0 );\n' +
+            'float ocRim = pow( 1.0 - ocNdv, 2.5 );\n' +
+            'float ocUp = clamp( normal.y * 0.5 + 0.5, 0.0, 1.0 );\n' +
+            'outgoingLight += diffuseColor.rgb * vec3( 1.08, 0.97, 0.88 ) * ocRim * 0.22;\n' +
+            'outgoingLight += diffuseColor.rgb * mix( vec3( 0.095, 0.052, 0.036 ), vec3( 0.018, 0.028, 0.042 ), ocUp );\n' +
+            '#include <opaque_fragment>'
+          );
+        }
+      };
+      mat.customProgramCacheKey = function () { return 'pv4_oc_' + mode; };
+      return mat;
+    }
 
     var texRune = makeTexture(256, function (ctx, s) {
       var cx = s / 2, cy = s / 2;
@@ -624,25 +731,25 @@ function createV4SceneKit() {
       });
     }
 
-    // 公用材质槽（切换风格时直接更新属性，零重新建模！）
+    // 公用材质槽（OC 软黏土瓷釉 + 缎面鎏金反射，切换风格时直接更新属性，零重新建模！）
     var MAT = {
-      cream:     new THREE.MeshStandardMaterial({ bumpMap: texBump, bumpScale: 0.005, roughness: 0.88, metalness: 0.0 }),
-      creamTop:  new THREE.MeshStandardMaterial({ bumpMap: texBump, bumpScale: 0.003, roughness: 0.84, metalness: 0.0 }),
-      sage:      new THREE.MeshStandardMaterial({ bumpMap: texBump, bumpScale: 0.004, roughness: 0.74, metalness: 0.02 }),
-      sageTop:   new THREE.MeshStandardMaterial({ bumpMap: texBump, bumpScale: 0.003, roughness: 0.70, metalness: 0.02 }),
-      terra:     new THREE.MeshStandardMaterial({ bumpMap: texBump, bumpScale: 0.005, roughness: 0.72, metalness: 0.02 }),
-      terraTop:  new THREE.MeshStandardMaterial({ bumpMap: texBump, bumpScale: 0.003, roughness: 0.66, metalness: 0.02 }),
-      slate:     new THREE.MeshStandardMaterial({ bumpMap: texBump, bumpScale: 0.005, roughness: 0.84, metalness: 0.02 }),
-      gold:      new THREE.MeshStandardMaterial({ roughness: 0.30, metalness: 0.24, emissiveIntensity: 0.36 }),
-      goldDone:  new THREE.MeshStandardMaterial({ color: srgbCol(0x74eab8), emissive: srgbCol(0x2eb682), emissiveIntensity: 0.45, roughness: 0.32 }),
-      brass:     new THREE.MeshStandardMaterial({ roughness: 0.36, metalness: 0.32 }),
-      dot:       new THREE.MeshStandardMaterial({ color: srgbCol(0xfffaf0), roughness: 0.42, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-      winGlow:   new THREE.MeshStandardMaterial({ roughness: 0.28, emissiveIntensity: 0.95 }),
+      cream:     enhanceOCMaterial(new THREE.MeshStandardMaterial({ bumpMap: texBump, bumpScale: 0.020, roughness: 0.78, metalness: 0.02 }), 'clay'),
+      creamTop:  enhanceOCMaterial(new THREE.MeshStandardMaterial({ bumpMap: texBump, bumpScale: 0.015, roughness: 0.72, metalness: 0.02 }), 'clay'),
+      sage:      enhanceOCMaterial(new THREE.MeshStandardMaterial({ bumpMap: texBump, bumpScale: 0.016, roughness: 0.52, metalness: 0.04 }), 'clay'),
+      sageTop:   enhanceOCMaterial(new THREE.MeshStandardMaterial({ bumpMap: texBump, bumpScale: 0.012, roughness: 0.44, metalness: 0.05 }), 'clay'),
+      terra:     enhanceOCMaterial(new THREE.MeshStandardMaterial({ bumpMap: texBump, bumpScale: 0.018, roughness: 0.58, metalness: 0.03 }), 'clay'),
+      terraTop:  enhanceOCMaterial(new THREE.MeshStandardMaterial({ bumpMap: texBump, bumpScale: 0.014, roughness: 0.50, metalness: 0.03 }), 'clay'),
+      slate:     enhanceOCMaterial(new THREE.MeshStandardMaterial({ bumpMap: texBump, bumpScale: 0.018, roughness: 0.76, metalness: 0.03 }), 'clay'),
+      gold:      enhanceOCMaterial(new THREE.MeshStandardMaterial({ roughness: 0.24, metalness: 0.68, emissiveIntensity: 0.26 }), 'metal'),
+      goldDone:  enhanceOCMaterial(new THREE.MeshStandardMaterial({ color: srgbCol(0x74eab8), emissive: srgbCol(0x2eb682), emissiveIntensity: 0.42, roughness: 0.26, metalness: 0.48 }), 'metal'),
+      brass:     enhanceOCMaterial(new THREE.MeshStandardMaterial({ roughness: 0.30, metalness: 0.64 }), 'metal'),
+      dot:       enhanceOCMaterial(new THREE.MeshStandardMaterial({ color: srgbCol(0xfffaf0), roughness: 0.32, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'clay'),
+      winGlow:   new THREE.MeshStandardMaterial({ roughness: 0.22, emissiveIntensity: 1.35 }),
       winRecess: new THREE.MeshStandardMaterial({ color: srgbCol(0x6e5c70), roughness: 0.95 }),
-      bush:      new THREE.MeshStandardMaterial({ color: srgbCol(0x64be80), roughness: 0.84 }),
-      pot:       new THREE.MeshStandardMaterial({ color: srgbCol(0xd47d5d), roughness: 0.82 }),
+      bush:      enhanceOCMaterial(new THREE.MeshStandardMaterial({ color: srgbCol(0x72b67c), bumpMap: texBump, bumpScale: 0.022, roughness: 0.80 }), 'clay'),
+      pot:       enhanceOCMaterial(new THREE.MeshStandardMaterial({ color: srgbCol(0xd47d5d), bumpMap: texBump, bumpScale: 0.018, roughness: 0.72 }), 'clay'),
       goldRing:  new THREE.MeshBasicMaterial({ color: 0xffefaa, transparent: true, opacity: 0.88 }),
-      portalOff: new THREE.MeshStandardMaterial({ color: srgbCol(0x888496), roughness: 0.90, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+      portalOff: new THREE.MeshStandardMaterial({ color: srgbCol(0x888496), roughness: 0.88, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
     };
 
     var portalMats = {};
@@ -650,8 +757,8 @@ function createV4SceneKit() {
       var ps = PORTAL_STYLES[pid];
       portalMats[pid] = {
         core: new THREE.MeshBasicMaterial({ map: makePortalSwirlTex(ps), color: 0xffffff, transparent: true, opacity: 0.94, side: THREE.DoubleSide, toneMapped: false }),
-        frame: new THREE.MeshStandardMaterial({ color: srgbCol(ps.frameTint), roughness: 0.70, metalness: 0.04 }),
-        crest: new THREE.MeshStandardMaterial({ color: srgbCol(ps.color), emissive: srgbCol(ps.color), emissiveIntensity: 0.55, roughness: 0.32 })
+        frame: enhanceOCMaterial(new THREE.MeshStandardMaterial({ color: srgbCol(ps.frameTint), bumpMap: texBump, bumpScale: 0.015, roughness: 0.56, metalness: 0.04 }), 'clay'),
+        crest: enhanceOCMaterial(new THREE.MeshStandardMaterial({ color: srgbCol(ps.color), emissive: srgbCol(ps.color), emissiveIntensity: 0.55, roughness: 0.26, metalness: 0.55 }), 'metal')
       };
       portalMats[pid].core._v3Shared = true;
       portalMats[pid].frame._v3Shared = true;
@@ -687,13 +794,13 @@ function createV4SceneKit() {
         mat.color.setHex(0xffffff);
         mat.needsUpdate = true;
       };
-      swapTex(MAT.cream, paintClayTexture(p.cream, p.woodGrain, false, p.goldTrim));
-      swapTex(MAT.creamTop, paintClayTexture(p.creamTop, p.woodGrain, false, p.goldTrim));
-      swapTex(MAT.sage, paintClayTexture(p.sage, false, !p.woodGrain, p.goldTrim));
-      swapTex(MAT.sageTop, paintClayTexture(p.sageTop, false, !p.woodGrain, p.goldTrim));
-      swapTex(MAT.terra, paintClayTexture(p.terra, false, false, false));
-      swapTex(MAT.terraTop, paintClayTexture(p.terraTop, false, false, false));
-      swapTex(MAT.slate, paintClayTexture(p.slate, p.woodGrain, false, false));
+      swapTex(MAT.cream, paintClayTexture(p.cream, p.woodGrain, false, p.goldTrim, 'ashlar'));
+      swapTex(MAT.creamTop, paintClayTexture(p.creamTop, p.woodGrain, false, p.goldTrim, 'flagstone'));
+      swapTex(MAT.sage, paintClayTexture(p.sage, false, !p.woodGrain, p.goldTrim, 'masonry'));
+      swapTex(MAT.sageTop, paintClayTexture(p.sageTop, false, !p.woodGrain, p.goldTrim, 'celadon'));
+      swapTex(MAT.terra, paintClayTexture(p.terra, false, false, false, 'ashlar'));
+      swapTex(MAT.terraTop, paintClayTexture(p.terraTop, false, false, false, 'flagstone'));
+      swapTex(MAT.slate, paintClayTexture(p.slate, p.woodGrain, false, false, 'ashlar'));
 
       MAT.sage.emissive.copy(srgbCol(p.mobiusGlow || 0x000000));
       MAT.sage.emissiveIntensity = p.mobiusGlow ? 0.25 : 0;
@@ -1930,6 +2037,8 @@ function createV4SceneKit() {
         MAT: MAT,
         portalMats: portalMats,
         texStarGlow: texStarGlow,
+        texBump: texBump,
+        enhanceOCMaterial: enhanceOCMaterial,
         getBeveledBox: getBeveledBox,
         addBox: addBox,
         getColorMats: getColorMats,

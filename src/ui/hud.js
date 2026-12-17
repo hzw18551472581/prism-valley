@@ -12,36 +12,43 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function drawCloud(ctx, cx, cy, sc, tint) {
-  ctx.fillStyle = tint;
-  [
-    [0, 0, 24], [-22, 6, 18], [24, 5, 19], [6, -8, 20]
-  ].forEach(([dx, dy, r]) => {
-    ctx.beginPath();
-    ctx.arc(cx + dx * sc, cy + dy * sc, r * sc, 0, Math.PI * 2);
-    ctx.fill();
-  });
+function drawSoftCloudPuff(ctx, cx, cy, rx, ry, topCol, midCol, shadowCol) {
+  // 蓬松多层径向渐变云团（零硬圆轮廓，营造 OC 渲染体积云海与景深雾感！）
+  const g = ctx.createRadialGradient(cx - rx * 0.14, cy - ry * 0.28, rx * 0.06, cx, cy + ry * 0.10, Math.max(rx, ry));
+  g.addColorStop(0.0, topCol);
+  g.addColorStop(0.46, midCol);
+  g.addColorStop(0.78, shadowCol);
+  g.addColorStop(1.0, 'rgba(255, 248, 240, 0)');
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1, ry / Math.max(1, rx));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 export function drawSkyBackground(ctx, width, height, stylePreset, yaw, timeMs) {
   const sky = (stylePreset && stylePreset.sky) || ['#82c0ea', '#bfe2f6', '#f8e6d4', '#fff7ea'];
+  const isDark = Boolean(stylePreset && stylePreset.stars);
   const g = ctx.createLinearGradient(0, 0, 0, height);
   g.addColorStop(0.0, sky[0]);
-  g.addColorStop(0.38, sky[1]);
-  g.addColorStop(0.76, sky[2]);
+  g.addColorStop(0.36, sky[1]);
+  g.addColorStop(0.70, sky[2]);
   g.addColorStop(1.0, sky[3]);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, width, height);
 
-  const t = (timeMs || 0) * 0.00018;
-  const parX = ((yaw || 0) / (Math.PI * 2)) * 90;
+  const t = (timeMs || 0) * 0.00014;
+  const parX = ((yaw || 0) / (Math.PI * 2)) * 84;
 
   // 暮光星海风格星点
-  if (stylePreset && stylePreset.stars) {
+  if (isDark) {
     ctx.fillStyle = 'rgba(255, 246, 224, 0.72)';
-    for (let i = 0; i < 38; i++) {
+    for (let i = 0; i < 42; i++) {
       const sx = (((i * 97.3) % 1) * width + parX * 0.25 + width) % width;
-      const sy = ((i * 53.7) % 1) * height * 0.52;
+      const sy = ((i * 53.7) % 1) * height * 0.50;
       const r = 0.8 + (i % 3) * 0.65;
       ctx.globalAlpha = 0.35 + 0.55 * Math.abs(Math.sin(t * 9 + i));
       ctx.beginPath();
@@ -51,32 +58,74 @@ export function drawSkyBackground(ctx, width, height, stylePreset, yaw, timeMs) 
     ctx.globalAlpha = 1;
   }
 
-  // 右上清晨太阳 / 暮光月晕
-  const sunX = width * 0.82;
-  const sunY = height * 0.16;
-  const sg = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, Math.min(width, height) * 0.28);
-  sg.addColorStop(0, (stylePreset && stylePreset.sunTint) || 'rgba(255, 252, 236, 0.92)');
-  sg.addColorStop(0.45, 'rgba(255, 244, 218, 0.22)');
+  // 左上清晨暖阳光晕（与 3D 左上主光源方位完全同源！）
+  const sunX = width * 0.22;
+  const sunY = height * 0.15;
+  const sg = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, Math.min(width, height) * 0.52);
+  sg.addColorStop(0, (stylePreset && stylePreset.sunTint) || 'rgba(255, 252, 236, 0.90)');
+  sg.addColorStop(0.35, isDark ? 'rgba(235, 210, 255, 0.22)' : 'rgba(255, 242, 212, 0.34)');
   sg.addColorStop(1, 'rgba(255, 244, 218, 0)');
   ctx.fillStyle = sg;
-  ctx.fillRect(0, 0, width, height * 0.5);
+  ctx.fillRect(0, 0, width, height * 0.65);
 
-  // 轻柔漂浮晨云（随旋转微幅视差）
-  const cloudTint = (stylePreset && stylePreset.cloudTint) || 'rgba(255, 250, 244, 0.86)';
-  ctx.save();
-  ctx.globalAlpha = 0.42;
-  const clouds = [
-    { x: 0.22, y: 0.23, s: 1.05, sp: 1.0 },
-    { x: 0.72, y: 0.34, s: 0.88, sp: 0.7 },
-    { x: 0.36, y: 0.44, s: 0.76, sp: 0.5 },
-    { x: 0.78, y: 0.66, s: 1.15, sp: 0.35 }
+  // 多层体积清晨云海（亮白受光云顶 + 暖杏桃云腹对比，立体翻涌包裹浮岛底岩！）
+  const topC = isDark ? 'rgba(246, 232, 255, 0.52)' : 'rgba(255, 254, 250, 0.96)';
+  const midC = isDark ? 'rgba(196, 166, 222, 0.40)' : 'rgba(248, 229, 210, 0.78)';
+  const shdC = isDark ? 'rgba(116, 88, 164, 0.34)' : 'rgba(222, 186, 160, 0.56)';
+
+  const spanW = width + 260;
+  // 1. 高空丝絮薄云
+  const highClouds = [
+    { x: 0.16, y: 0.24, rx: 110, ry: 42, sp: 0.45 },
+    { x: 0.78, y: 0.29, rx: 135, ry: 48, sp: 0.35 },
+    { x: 0.48, y: 0.38, rx: 120, ry: 44, sp: 0.28 }
   ];
-  for (let i = 0; i < clouds.length; i++) {
-    const c = clouds[i];
-    const cx = (((c.x * width + (t * 42 * c.sp) - parX * c.sp) % (width + 160)) + (width + 160)) % (width + 160) - 80;
-    drawCloud(ctx, cx, c.y * height, c.s, cloudTint);
+  ctx.save();
+  ctx.globalAlpha = 0.48;
+  for (let i = 0; i < highClouds.length; i++) {
+    const c = highClouds[i];
+    const cx = (((c.x * width + t * 28 * c.sp - parX * c.sp) % spanW) + spanW) % spanW - 130;
+    drawSoftCloudPuff(ctx, cx, c.y * height, c.rx, c.ry, topC, midC, 'rgba(255,250,244,0)');
   }
   ctx.restore();
+
+  // 2. 中低空翻涌云海（包裹浮岛底岩，还原概念图童话云海层次！）
+  const seaBands = [
+    { y: 0.56, count: 6, rx: 115, ry: 68, sp: 0.24, alpha: 0.52 },
+    { y: 0.67, count: 7, rx: 130, ry: 82, sp: 0.42, alpha: 0.78 },
+    { y: 0.79, count: 6, rx: 155, ry: 96, sp: 0.65, alpha: 0.92 },
+    { y: 0.93, count: 6, rx: 175, ry: 110, sp: 0.85, alpha: 0.98 }
+  ];
+  for (let bi = 0; bi < seaBands.length; bi++) {
+    const band = seaBands[bi];
+    ctx.save();
+    ctx.globalAlpha = band.alpha;
+    for (let ci = 0; ci < band.count; ci++) {
+      const frac = (ci + (bi % 2) * 0.45) / band.count;
+      const jitterY = Math.sin(ci * 2.4 + bi * 1.7) * 18;
+      const scaleJ = 0.84 + 0.34 * Math.abs(Math.sin(ci * 1.9 + bi));
+      const cx = (((frac * spanW + t * 24 * band.sp - parX * band.sp) % spanW) + spanW) % spanW - 130;
+      drawSoftCloudPuff(
+        ctx,
+        cx,
+        band.y * height + jitterY,
+        band.rx * scaleJ,
+        band.ry * scaleJ,
+        topC,
+        midC,
+        shdC
+      );
+    }
+    ctx.restore();
+  }
+
+  // 底部柔焦地平雾（让云海自然衔接底部操作按钮，营造柔和景深）
+  const fgMist = ctx.createLinearGradient(0, height * 0.66, 0, height);
+  fgMist.addColorStop(0.0, 'rgba(255, 248, 238, 0)');
+  fgMist.addColorStop(0.65, isDark ? 'rgba(170, 140, 198, 0.22)' : 'rgba(255, 245, 232, 0.38)');
+  fgMist.addColorStop(1.0, isDark ? 'rgba(130, 102, 168, 0.46)' : 'rgba(255, 248, 238, 0.76)');
+  ctx.fillStyle = fgMist;
+  ctx.fillRect(0, height * 0.66, width, height * 0.34);
 }
 
 export function drawHudOverlay(ctx, state) {

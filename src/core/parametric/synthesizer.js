@@ -70,10 +70,25 @@ export function buildFacetedIsland(ctx, cfg = {}) {
     (hashSeed(seed * 89) - 0.5) * rz * 0.14
   ];
 
-  // 非索引三角形集合，确保每个三角形拥有独立硬朗的平面法线（C4D 切面岩风格！）
+  // 非索引三角形集合 + 逐面暖岩层色阶与底部 AO 渐变（打造 C4D 手雕切面浮岩立体质感！）
   const pos = [];
+  const uvs = [];
+  const cols = [];
+  let triIdx = 0;
   const pushTri = (a, b, c) => {
     pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    uvs.push(a[0] * 0.35 + 0.5, a[1] * 0.35 + 0.5, b[0] * 0.35 + 0.5, b[1] * 0.35 + 0.5, c[0] * 0.35 + 0.5, c[1] * 0.35 + 0.5);
+    const facetVar = (hashSeed(seed * 97 + triIdx * 13) - 0.5) * 0.085;
+    triIdx++;
+    const verts = [a, b, c];
+    for (let vi = 0; vi < 3; vi++) {
+      const t = Math.max(0, Math.min(1, -verts[vi][1] / Math.max(0.2, depth)));
+      // Three.js 0.169 顶点色为线性空间：顶部暖饼干奶油 (#ebd4b4) -> 中段暖砂岩 -> 底部尖岩暖赭杏 (#b48864)
+      const cr = Math.max(0.32, Math.min(0.92, (0.80 - t * 0.34) + facetVar));
+      const cg = Math.max(0.20, Math.min(0.80, (0.63 - t * 0.34) + facetVar * 0.85));
+      const cb = Math.max(0.11, Math.min(0.65, (0.44 - t * 0.28) + facetVar * 0.72));
+      cols.push(cr, cg, cb);
+    }
   };
 
   // 顶面封口（从上方俯视或侧视绝不露黑洞）
@@ -101,15 +116,21 @@ export function buildFacetedIsland(ctx, cfg = {}) {
 
   const geo = new BufferGeometry();
   geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new Float32BufferAttribute(cols, 3));
   geo.computeVertexNormals();
 
-  // 使用柔暖奶油石材平直着色材质（与建筑奶油墙融为一体，切面明暗层次分明！）
+  // OC 软黏土砂岩切面材质（逐顶点暖层渐变 + 微粗糙浮雕 + 暖杏暗部回弹！）
   const rockMat = new MeshStandardMaterial({
-    color: cfg.tint || 0xe7d2b4,
-    roughness: 0.90,
-    metalness: 0.0,
+    color: 0xffffff,
+    vertexColors: true,
+    bumpMap: ctx.texBump || null,
+    bumpScale: 0.024,
+    roughness: 0.86,
+    metalness: 0.02,
     flatShading: true
   });
+  if (ctx.enhanceOCMaterial) ctx.enhanceOCMaterial(rockMat, 'clay');
   const mesh = new Mesh(geo, rockMat);
   mesh.position.set(offset[0], offset[1], offset[2]);
   mesh.castShadow = true;
@@ -260,7 +281,7 @@ export function buildStartAlcove(ctx, cfg = {}) {
     wMesh.receiveShadow = true;
     wall.add(wMesh);
 
-    // 暖金发光拱窗玻璃芯（双面透亮，从正反视角皆温暖迷人）
+    // 暖金发光拱窗玻璃芯（双面透亮，并带柔和暖橙光晕溢出至庭院石板！）
     const glowSh = new Shape();
     glowSh.moveTo(-0.16, 0.09);
     glowSh.lineTo(0.16, 0.09);
@@ -271,6 +292,15 @@ export function buildStartAlcove(ctx, cfg = {}) {
     glowGeo.translate(0, 0, -0.025);
     const glowMesh = new Mesh(glowGeo, ctx.MAT.winGlow);
     wall.add(glowMesh);
+
+    if (ctx.texStarGlow) {
+      const winAura = new Sprite(new SpriteMaterial({
+        map: ctx.texStarGlow, color: 0xffd27a, transparent: true, opacity: 0.62, depthWrite: false
+      }));
+      winAura.scale.set(0.92, 0.92, 1);
+      winAura.position.set(0, 0.34, 0.08);
+      wall.add(winAura);
+    }
 
     // 窗台石线脚与阶梯小石块纹理
     ctx.addBox(wall, 0.44, 0.06, 0.24, 0, 0.06, 0, ctx.MAT.creamTop);
@@ -422,6 +452,14 @@ export function buildColonnadeBalcony(ctx, cfg = {}) {
     const lamp = new Mesh(new BoxGeometry(0.11, 0.13, 0.11), ctx.MAT.winGlow);
     lamp.position.set(0, 1.15, 0);
     archGrp.add(lamp);
+    if (ctx.texStarGlow) {
+      const lampAura = new Sprite(new SpriteMaterial({
+        map: ctx.texStarGlow, color: 0xffd880, transparent: true, opacity: 0.68, depthWrite: false
+      }));
+      lampAura.scale.set(0.75, 0.75, 1);
+      lampAura.position.set(0, 1.15, 0);
+      archGrp.add(lampAura);
+    }
     const lampBase = new Mesh(new BoxGeometry(0.13, 0.03, 0.13), ctx.MAT.brass);
     lampBase.position.set(0, 1.08, 0);
     archGrp.add(lampBase);
