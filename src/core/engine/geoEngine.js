@@ -827,7 +827,7 @@ function createGeoEngine() {
     if (delta !== 0) {
       var baseSnapped = Math.round((world.yaw - Math.PI / 4) / (Math.PI / 2));
       world.targetYaw = (baseSnapped + delta) * (Math.PI / 2) + Math.PI / 4;
-      world.targetPitch = ISO_PITCH;
+      world.targetPitch = (world.targetPitch < 0 && world.level && world.level.mirrorWaterY !== undefined) ? -ISO_PITCH : ISO_PITCH;
     }
     world.illusionPairs = findIllusionSeams(world);
     return true;

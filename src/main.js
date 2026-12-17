@@ -49,8 +49,14 @@ export function startGame(canvasElement) {
   const tapRipple = { x: 0, y: 0, t: 0, ok: true };
   const titleTap = { count: 0, lastAt: 0 };
   const demo = { active: false, steps: [], idx: 0, wait: 0 };
-  const drag = { active: false, mode: 'view', sliderId: null, sliderStartPos: 0, sliderAxis2D: { x: 1, y: 0 }, startX: 0, startY: 0, startYaw: 0, moved: false };
+  const drag = { active: false, mode: 'view', sliderId: null, sliderStartPos: 0, sliderAxis2D: { x: 1, y: 0 }, startX: 0, startY: 0, startYaw: 0, startPitch: geoEng.ISO_PITCH, moved: false };
   const pinch = { active: false, startDist: 1, startZoom: 1, startMidX: 0, startMidY: 0, startPanX: 0, startPanY: 0 };
+  let lastPlayerFace = 'top';
+
+  function hasMirrorFlip(lv) {
+    if (!lv) return false;
+    return lv.mirrorWaterY !== undefined || lv.cameraMode === 'full360' || (lv.blocks || []).some((b) => b.walkFace === 'bottom');
+  }
 
   function getParMoves() { return currentLevel.parMoves || 9; }
   function getMaxMoves() { return getParMoves() + 4; }
@@ -75,6 +81,7 @@ export function startGame(canvasElement) {
     stopDemo();
     currentLevel = allLevels[levelIdx];
     world = geoEng.createWorld(currentLevel);
+    lastPlayerFace = world.playerFace || 'top';
     if (applyLaunchView && params.view >= 0 && params.view <= 3) {
       geoEng.setCameraOrthoCode(world, params.view);
       world.yaw = world.targetYaw;
@@ -176,6 +183,13 @@ export function startGame(canvasElement) {
         stopDemo();
         geoEng.rotateView(world, 1);
         sound.playRotate(false);
+      } else if (hz.id === 'flip_pitch') {
+        stopDemo();
+        const curT = world.targetPitch !== undefined ? world.targetPitch : world.pitch;
+        world.targetPitch = curT >= 0 ? -geoEng.ISO_PITCH : geoEng.ISO_PITCH;
+        geoEng.rotateView(world, 0);
+        sound.playRotate(true);
+        platform.vibrateShort('light');
       } else if (hz.id === 'zoom_in') {
         setUserZoom(camView.userZoom + 0.18);
       } else if (hz.id === 'zoom_out') {
@@ -225,6 +239,7 @@ export function startGame(canvasElement) {
     drag.startX = pt.x;
     drag.startY = pt.y;
     drag.startYaw = world.yaw;
+    drag.startPitch = world.pitch;
     drag.moved = false;
   });
 
@@ -256,6 +271,10 @@ export function startGame(canvasElement) {
 
     world.yaw = drag.startYaw + dx * 0.0085;
     world.targetYaw = world.yaw;
+    if (hasMirrorFlip(currentLevel)) {
+      world.pitch = Math.max(-1.15, Math.min(1.15, drag.startPitch + dy * 0.0085));
+      world.targetPitch = world.pitch;
+    }
   });
 
   platform.onPointerUp((pt) => {
@@ -279,6 +298,9 @@ export function startGame(canvasElement) {
         const snapped = Math.round((world.yaw - Math.PI / 4) / (Math.PI / 2));
         world.viewIdx = ((snapped % 4) + 4) % 4;
         world.targetYaw = snapped * (Math.PI / 2) + Math.PI / 4;
+        if (hasMirrorFlip(currentLevel)) {
+          world.targetPitch = world.pitch < 0 ? -geoEng.ISO_PITCH : geoEng.ISO_PITCH;
+        }
         geoEng.rotateView(world, 0);
         sound.playRotate(false);
       }
@@ -356,6 +378,7 @@ export function startGame(canvasElement) {
         while (dYaw < -Math.PI) dYaw += Math.PI * 2;
         world.viewIdx = wantView;
         world.targetYaw = world.yaw + dYaw;
+        world.targetPitch = geoEng.ISO_PITCH;
         camView.overview = false;
         camView.userZoom = 1.0;
         camView.targetPanX = 0;
@@ -369,6 +392,15 @@ export function startGame(canvasElement) {
         platform.vibrateShort('medium');
       }
     });
+
+    // 当小巫师经传送门潜入水下倒影面或重返上界时，相机自动丝滑上下翻转跟随！
+    const curFace = world.playerFace || 'top';
+    if (curFace !== lastPlayerFace) {
+      lastPlayerFace = curFace;
+      if (hasMirrorFlip(currentLevel) && !world.won) {
+        world.targetPitch = curFace === 'bottom' ? -geoEng.ISO_PITCH : geoEng.ISO_PITCH;
+      }
+    }
 
     if (tapRipple.t > 0) tapRipple.t = Math.max(0, tapRipple.t - dt * 3.1);
 
@@ -398,7 +430,8 @@ export function startGame(canvasElement) {
       maxMoves: getMaxMoves(),
       earnedStars: world.earnedStars || 3,
       levelIdx,
-      totalLevels: allLevels.length
+      totalLevels: allLevels.length,
+      hasMirrorFlip: hasMirrorFlip(currentLevel)
     });
 
     session.render(world, { styleId, camView }, s.width, s.height, s.dpr, now);

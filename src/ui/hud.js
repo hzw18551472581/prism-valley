@@ -80,9 +80,10 @@ export function drawSkyBackground(ctx, width, height, stylePreset, yaw, timeMs) 
 }
 
 export function drawHudOverlay(ctx, state) {
-  const { width, height, safeTop, safeBottom, world, stylePreset, camView, tapRipple, demoActive, maxMoves, parMoves, earnedStars, levelIdx, totalLevels } = state;
+  const { width, height, safeTop, safeBottom, world, stylePreset, camView, tapRipple, demoActive, maxMoves, parMoves, earnedStars, levelIdx, totalLevels, hasMirrorFlip } = state;
   const hasPrev = (levelIdx || 0) > 0;
   const hasNext = (levelIdx || 0) < (totalLevels || 1) - 1;
+  const isUnderWater = (world.targetPitch !== undefined ? world.targetPitch : world.pitch) < 0;
   ctx.clearRect(0, 0, width, height);
   const hitZones = [];
   const isDark = Boolean(stylePreset && stylePreset.stars);
@@ -198,10 +199,11 @@ export function drawHudOverlay(ctx, state) {
   const deg = Math.round(((((world.viewIdx || 0) * 90 + 45) % 360) + 360) % 360);
   const curStars = world.moves <= parMoves + 1 ? '★★★' : (world.moves <= parMoves + 3 ? '★★☆' : '★☆☆');
   const styleTag = (stylePreset && stylePreset.name) || '晨曦莫兰迪';
+  const viewTag = isUnderWater ? `${deg}° 倒影` : `${deg}°`;
   ctx.fillStyle = inkSub;
   ctx.font = '600 10.5px -apple-system, "PingFang SC", sans-serif';
   ctx.fillText(
-    demoActive ? `自动演示中 · ${deg}°` : `步 ${world.moves}/${maxMoves} · ${curStars} · ${deg}° · ${styleTag}`,
+    demoActive ? `自动演示中 · ${viewTag}` : `步 ${world.moves}/${maxMoves} · ${curStars} · ${viewTag} · ${styleTag}`,
     titleCenterX,
     pillY + 35
   );
@@ -253,31 +255,46 @@ export function drawHudOverlay(ctx, state) {
     hitZones.push({ id: 'zoom_reset', x: zX, y: zY + 36, w: zW, h: 40 });
     hitZones.push({ id: 'zoom_out', x: zX, y: zY + 76, w: zW, h: 36 });
 
-    // 6. 底部双视角旋转按钮
-    const rotW = Math.min(132, (width - 42) * 0.5);
+    // 6. 底部视角旋转按钮（含水镜关卡专属「⇅ 水下倒影 / 返回上界」上下翻转按钮！）
     const rotH = 44;
     const rotY = height - safeBottom - rotH - 6;
-    const leftX = width / 2 - rotW - 7;
-    const rightX = width / 2 + 7;
-    [
-      { id: 'rot_left', x: leftX, label: '↺ 左转视角' },
-      { id: 'rot_right', x: rightX, label: '右转视角 ↻' }
-    ].forEach((b) => {
+    const btns = hasMirrorFlip
+      ? (() => {
+          const gap = 8;
+          const midW = Math.min(116, Math.max(96, width * 0.30));
+          const sideW = Math.min(108, Math.floor((width - 28 - midW - gap * 2) * 0.5));
+          const totalW = sideW * 2 + midW + gap * 2;
+          const x0 = (width - totalW) * 0.5;
+          return [
+            { id: 'rot_left', x: x0, w: sideW, label: '↺ 左转' },
+            { id: 'flip_pitch', x: x0 + sideW + gap, w: midW, label: isUnderWater ? '⇅ 返回上界' : '⇅ 翻转水下', accent: true },
+            { id: 'rot_right', x: x0 + sideW + midW + gap * 2, w: sideW, label: '右转 ↻' }
+          ];
+        })()
+      : (() => {
+          const rotW = Math.min(132, (width - 42) * 0.5);
+          return [
+            { id: 'rot_left', x: width / 2 - rotW - 7, w: rotW, label: '↺ 左转视角' },
+            { id: 'rot_right', x: width / 2 + 7, w: rotW, label: '右转视角 ↻' }
+          ];
+        })();
+
+    btns.forEach((b) => {
       ctx.save();
       ctx.shadowColor = 'rgba(40, 32, 48, 0.10)';
       ctx.shadowBlur = 12;
       ctx.shadowOffsetY = 3;
-      roundRect(ctx, b.x, rotY, rotW, rotH, 22);
-      ctx.fillStyle = pillFill;
+      roundRect(ctx, b.x, rotY, b.w, rotH, 22);
+      ctx.fillStyle = b.accent ? (isUnderWater ? '#4c9e94' : '#5aa6b8') : pillFill;
       ctx.fill();
-      ctx.strokeStyle = pillStroke;
+      ctx.strokeStyle = b.accent ? 'rgba(255, 255, 255, 0.72)' : pillStroke;
       ctx.lineWidth = 1.4;
       ctx.stroke();
       ctx.restore();
-      ctx.fillStyle = inkMain;
-      ctx.font = '700 13px -apple-system, "PingFang SC", sans-serif';
-      ctx.fillText(b.label, b.x + rotW / 2, rotY + rotH / 2 + 0.5);
-      hitZones.push({ id: b.id, x: b.x, y: rotY, w: rotW, h: rotH });
+      ctx.fillStyle = b.accent ? '#ffffff' : inkMain;
+      ctx.font = '700 12.5px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(b.label, b.x + b.w / 2, rotY + rotH / 2 + 0.5);
+      hitZones.push({ id: b.id, x: b.x, y: rotY, w: b.w, h: rotH });
     });
   }
 
