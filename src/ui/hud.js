@@ -199,7 +199,7 @@ export function drawHudOverlay(ctx, state) {
   const deg = Math.round(((((world.viewIdx || 0) * 90 + 45) % 360) + 360) % 360);
   const curStars = world.moves <= parMoves + 1 ? '★★★' : (world.moves <= parMoves + 3 ? '★★☆' : '★☆☆');
   const styleTag = (stylePreset && stylePreset.name) || '晨曦莫兰迪';
-  const viewTag = isUnderWater ? `${deg}° 倒影` : `${deg}°`;
+  const viewTag = isUnderWater ? `${deg}° 镜界` : `${deg}°`;
   ctx.fillStyle = inkSub;
   ctx.font = '600 10.5px -apple-system, "PingFang SC", sans-serif';
   ctx.fillText(
@@ -267,7 +267,7 @@ export function drawHudOverlay(ctx, state) {
           const x0 = (width - totalW) * 0.5;
           return [
             { id: 'rot_left', x: x0, w: sideW, label: '↺ 左转' },
-            { id: 'flip_pitch', x: x0 + sideW + gap, w: midW, label: isUnderWater ? '⇅ 返回上界' : '⇅ 翻转水下', accent: true },
+            { id: 'flip_pitch', x: x0 + sideW + gap, w: midW, label: isUnderWater ? '⇅ 翻回上界' : '⇅ 翻转镜界', accent: true },
             { id: 'rot_right', x: x0 + sideW + midW + gap * 2, w: sideW, label: '右转 ↻' }
           ];
         })()

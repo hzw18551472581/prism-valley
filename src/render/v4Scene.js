@@ -458,18 +458,18 @@ function createV4SceneKit() {
     var rimLight = new THREE.DirectionalLight(0xb6d4f8, 0.44);
     scene.add(rimLight);
 
-    function syncSunToCamera(c, yaw, pitch) {
+    function syncSunToCamera(c, yaw, pitch, flipMix) {
       if (!c) return;
       var yAng = yaw !== undefined ? yaw : (Math.PI * 1.25);
-      var sunAng = yAng - 1.05;
-      // 水下倒影仰视（pitch < 0）时柔和翻转补光至水下，使倒悬镜世界同样通透明亮、有柔影层次
+      var f = flipMix || 0;
+      var sunAng = yAng - 1.05 * (1 - 2 * f);
       var ySign = pitch !== undefined ? Math.max(-1, Math.min(1, pitch / 0.35)) : 1;
       var sunY = 14.5 * (Math.abs(ySign) < 0.25 ? (ySign >= 0 ? 0.25 : -0.25) : ySign);
       sunLight.target.position.copy(c);
       sunLight.position.set(c.x + Math.cos(sunAng) * 18, c.y + sunY, c.z + Math.sin(sunAng) * 18);
       sunLight.target.updateMatrixWorld();
-      warmFill.position.set(c.x + Math.cos(yAng + 1.55) * 15, c.y + 5.5 * (ySign >= 0 ? 1 : -1), c.z + Math.sin(yAng + 1.55) * 15);
-      rimLight.position.set(c.x + Math.cos(yAng + 2.85) * 15, c.y + 10.5 * (ySign >= 0 ? 1 : -1), c.z + Math.sin(yAng + 2.85) * 15);
+      warmFill.position.set(c.x + Math.cos(yAng + 1.55 * (1 - 2 * f)) * 15, c.y + 5.5 * (ySign >= 0 ? 1 : -1), c.z + Math.sin(yAng + 1.55 * (1 - 2 * f)) * 15);
+      rimLight.position.set(c.x + Math.cos(yAng + 2.85 * (1 - 2 * f)) * 15, c.y + 10.5 * (ySign >= 0 ? 1 : -1), c.z + Math.sin(yAng + 2.85 * (1 - 2 * f)) * 15);
     }
 
     // -----------------------------------------------------------------------
@@ -656,12 +656,16 @@ function createV4SceneKit() {
     }
 
     var currentStyleId = 'dawn';
+    var styleHemiSky = new THREE.Color(0xfff5e6);
+    var styleHemiGnd = new THREE.Color(0xbda0b4);
     function applyStyle(styleId) {
       var st = STYLE_PRESETS[styleId] || STYLE_PRESETS.dawn;
       currentStyleId = st.id;
       var p = st.palette;
-      hemiLight.color.copy(srgbCol(st.hemiSky));
-      hemiLight.groundColor.copy(srgbCol(st.hemiGnd));
+      styleHemiSky.copy(srgbCol(st.hemiSky));
+      styleHemiGnd.copy(srgbCol(st.hemiGnd));
+      hemiLight.color.copy(styleHemiSky);
+      hemiLight.groundColor.copy(styleHemiGnd);
       hemiLight.intensity = st.hemiInt * 2.55;
       sunLight.color.copy(srgbCol(st.sunCol));
       sunLight.intensity = st.sunInt * 2.45;
@@ -2232,6 +2236,7 @@ function createV4SceneKit() {
     };
 
     var wizAnim = { lastT: null, runBlend: 0, phase: 0, yaw: 0, hasYaw: false };
+    var flipRollMix = 0; // 0 = 上界朝上，1 = 180° 翻转使水下倒影世界正立变为「水上」！
 
     function resize(width, height, dpr) {
       if (!width || !height) return;
@@ -2250,6 +2255,7 @@ function createV4SceneKit() {
       if (activeWorldRef !== world) {
         activeWorldRef = world;
         wizAnim.runBlend = 0; wizAnim.hasYaw = false; wizAnim.yaw = 0;
+        flipRollMix = (world.targetPitch !== undefined ? world.targetPitch : (world.pitch || 0)) < 0 ? 1 : 0;
         buildSceneForWorld(world, eng);
       }
       resize(width, height, dpr);
@@ -2565,11 +2571,17 @@ function createV4SceneKit() {
         confettiGroup.visible = false;
       }
 
-      // 5. 更新正交相机与动态流转柔影
+      // 5. 更新正交相机与动态流转柔影（支持水镜关卡 180° 丝滑翻滚：水下倒影直接正立变为「水上」！）
       var yaw = world.yaw !== undefined ? world.yaw : (Math.PI * 1.25);
       var rawPitch = world.pitch !== undefined ? world.pitch : Math.atan(Math.SQRT1_2);
+      var hasMirror = Boolean(world.level && (world.level.mirrorWaterY !== undefined || (world.blocks || []).some(function (b) { return b.walkFace === 'bottom'; })));
+      var targetFlip = (hasMirror && (world.targetPitch !== undefined ? world.targetPitch : rawPitch) < 0) ? 1 : 0;
+      flipRollMix += (targetFlip - flipRollMix) * Math.min(1, dt * 8.5);
+      if (Math.abs(targetFlip - flipRollMix) < 0.002) flipRollMix = targetFlip;
+      var smoothFlip = flipRollMix * flipRollMix * (3 - 2 * flipRollMix);
+
       var pitchOff = (camExtra && camExtra.pitchOffset) || 0;
-      var pitch = Math.min(Math.PI / 2 - 0.002, Math.max(-Math.PI / 2 + 0.002, rawPitch + pitchOff));
+      var pitch = Math.min(Math.PI / 2 - 0.002, Math.max(-Math.PI / 2 + 0.002, rawPitch + pitchOff * (1 - 2 * smoothFlip)));
       var zoom = (camExtra && camExtra.zoom) || 1.0;
       var panXpx = (camExtra && camExtra.panX) || 0;
       var panYpx = (camExtra && camExtra.panY) || 0;
@@ -2584,9 +2596,20 @@ function createV4SceneKit() {
       var dist = 34;
       var cp2 = Math.cos(pitch), sp2 = Math.sin(pitch), cy2 = Math.cos(yaw), sy2 = Math.sin(yaw);
       camera.position.set(center3D.x + dist * cp2 * cy2, center3D.y + dist * sp2, center3D.z + dist * cp2 * sy2);
-      camera.up.set(-sp2 * cy2, cp2, -sp2 * sy2);
+      var baseUp = new THREE.Vector3(-sp2 * cy2, cp2, -sp2 * sy2).normalize();
+      if (smoothFlip > 0.0005) {
+        var fwdDir = new THREE.Vector3().subVectors(center3D, camera.position).normalize();
+        var rollAng = smoothFlip * Math.PI;
+        var rightAx = new THREE.Vector3().crossVectors(fwdDir, baseUp).normalize();
+        camera.up.copy(baseUp).multiplyScalar(Math.cos(rollAng)).addScaledVector(rightAx, Math.sin(rollAng)).normalize();
+      } else {
+        camera.up.copy(baseUp);
+      }
+      // 同步平滑对调半球光天/地色，让翻转上来的水下世界同样沐浴在温暖明亮的晨曦天光中
+      hemiLight.color.copy(styleHemiSky).lerp(styleHemiGnd, smoothFlip);
+      hemiLight.groundColor.copy(styleHemiGnd).lerp(styleHemiSky, smoothFlip);
       camera.lookAt(center3D);
-      syncSunToCamera(center3D, yaw, pitch);
+      syncSunToCamera(center3D, yaw, pitch, smoothFlip);
       camera.left = -halfW + panX; camera.right = halfW + panX;
       camera.top = halfH + panY; camera.bottom = -halfH + panY;
       camera.updateProjectionMatrix();

@@ -177,11 +177,13 @@ export function startGame(canvasElement) {
         sound.playRotate(false);
       } else if (hz.id === 'rot_left') {
         stopDemo();
-        geoEng.rotateView(world, -1);
+        const isFlipped = (world.targetPitch !== undefined ? world.targetPitch : world.pitch) < 0;
+        geoEng.rotateView(world, isFlipped ? 1 : -1);
         sound.playRotate(false);
       } else if (hz.id === 'rot_right') {
         stopDemo();
-        geoEng.rotateView(world, 1);
+        const isFlipped = (world.targetPitch !== undefined ? world.targetPitch : world.pitch) < 0;
+        geoEng.rotateView(world, isFlipped ? -1 : 1);
         sound.playRotate(false);
       } else if (hz.id === 'flip_pitch') {
         stopDemo();
@@ -269,10 +271,11 @@ export function startGame(canvasElement) {
       return;
     }
 
-    world.yaw = drag.startYaw + dx * 0.0085;
+    const dragSign = drag.startPitch < 0 ? -1 : 1;
+    world.yaw = drag.startYaw + dx * 0.0085 * dragSign;
     world.targetYaw = world.yaw;
     if (hasMirrorFlip(currentLevel)) {
-      world.pitch = Math.max(-1.15, Math.min(1.15, drag.startPitch + dy * 0.0085));
+      world.pitch = Math.max(-1.15, Math.min(1.15, drag.startPitch + dy * 0.0085 * dragSign));
       world.targetPitch = world.pitch;
     }
   });
